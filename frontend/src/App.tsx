@@ -1,35 +1,46 @@
-import { useEffect, useState } from "react";
-import { api } from "./api";
+import { Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { useAuth } from "./auth";
+import LoginPage from "./pages/LoginPage";
+import HomePage from "./pages/HomePage";
+import ClubsPage from "./pages/ClubsPage";
+import ClubDetailPage from "./pages/ClubDetailPage";
+import ProfilePage from "./pages/ProfilePage";
+import PlaceholderPage from "./pages/PlaceholderPage";
+import AdminPlaceholder from "./pages/AdminPlaceholder";
 
-function App() {
-  const [health, setHealth] = useState<string>("Đang kiểm tra kết nối API...");
-
-  useEffect(() => {
-    api.get("/health")
-      .then((res) => setHealth(`Kết nối OK: ${res.data.app}`))
-      .catch(() => setHealth("Chưa kết nối được API backend."));
-  }, []);
-
-  return (
-    <div className="min-h-screen bg-ptit-bg">
-      <div className="bg-ptit-blue text-white px-6 py-4 shadow">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div>
-            <div className="text-xs uppercase tracking-wide opacity-90">Học viện Công nghệ Bưu chính Viễn thông - Cơ sở TP.HCM</div>
-            <h1 className="text-2xl font-bold">Cổng Quản Lý Câu Lạc Bộ</h1>
-          </div>
-          <div className="bg-ptit-yellow text-ptit-blueDark font-semibold px-3 py-1 rounded">PTIT HCM</div>
-        </div>
-      </div>
-      <main className="max-w-5xl mx-auto p-6">
-        <div className="bg-white rounded-xl shadow p-6">
-          <h2 className="text-xl font-semibold text-ptit-blue mb-2">Khởi tạo dự án (Ngày 1)</h2>
-          <p className="text-gray-700">Frontend React + Vite + Tailwind đã sẵn sàng.</p>
-          <p className="mt-3 text-sm px-3 py-2 rounded bg-blue-50 text-ptit-blueDark inline-block">{health}</p>
-        </div>
-      </main>
-    </div>
-  );
+function RoleRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="min-h-screen flex items-center justify-center">Đang tải...</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  return user.vai_tro === "SINH_VIEN" ? <Navigate to="/" replace /> : <Navigate to="/admin" replace />;
 }
 
-export default App;
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/redirect" element={<RoleRedirect />} />
+
+      <Route element={<ProtectedRoute roles={["SINH_VIEN"]} />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/clubs" element={<ClubsPage />} />
+          <Route path="/clubs/:id" element={<ClubDetailPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/events" element={<PlaceholderPage title="Sự kiện" note="Danh sách/đăng ký sự kiện sẽ triển khai Ngày 3." />} />
+          <Route path="/score" element={<PlaceholderPage title="Điểm rèn luyện" note="Chấm ĐRL 5 tiêu chí sẽ triển khai Ngày 5." />} />
+          <Route path="/evidence" element={<PlaceholderPage title="Minh chứng" note="Nộp & quản lý minh chứng sẽ triển khai Ngày 5 (upload triển khai sau)." />} />
+        </Route>
+      </Route>
+
+      <Route element={<ProtectedRoute roles={["BCN_CLB", "BCH_LCD", "ADMIN_DOAN"]} />}>
+        <Route path="/admin" element={<AdminPlaceholder />} />
+      </Route>
+
+      <Route path="/unauthorized" element={<div className="min-h-screen flex items-center justify-center text-red-600">Không có quyền truy cập.</div>} />
+      <Route path="*" element={<RoleRedirect />} />
+    </Routes>
+  );
+}

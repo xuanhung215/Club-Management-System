@@ -1,0 +1,59 @@
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.deps import get_current_user, get_user_context
+from app.core.security import create_access_token, hash_password, verify_password
+from app.models.models import SinhVien, TaiKhoan
+from app.schemas.auth import (
+    ChangePasswordRequest, ForgotPasswordRequest, LoginRequest,
+    MessageResponse, TokenResponse, UserMe,
+)
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _find_user(db: Session, identifier: str) -> TaiKhoan | None:
+    identifier = identifier.strip()
+    user = db.query(TaiKhoan).filter(TaiKhoan.ten_dang_nhap == identifier).first()
+    if user:
+        return user
+    sv = db.query(SinhVien).filter((SinhVien.mssv == identifier) | (SinhVien.email == identifier)).first()
+    if sv and sv.ma_tai_khoan:
+        return db.query(TaiKhoan).filter(TaiKhoan.ma_tai_khoan == sv.ma_tai_khoan).first()
+    return None
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    user = _find_user(db, payload.identifier)
+    if not user or not verify_password(payload.password, user.mat_khau_bam):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sai tài khoản hoặc mật khẩu")
+    if user.trang_thai != "HOAT_DONG":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản đã bị khóa")
+
+    ctx = get_user_context(db, user)
+    token = create_access_token({"sub": str(user.ma_tai_khoan), "role": ctx["vai_tro"]})
+    return TokenResponse(access_token=token, **{k: ctx[k] for k in ["vai_tro", "ma_tai_khoan", "ho_ten", "ma_sinh_vien", "ma_clb", "ma_chi_doan"]})
+
+
+@router.get("/me", response_model=UserMe)
+def me(user: TaiKhoan = Depends(get_current_user), db: Session = Depends(get_db)):
+    return UserMe(**get_user_context(db, user))
+
+
+@router.post("/change-password", response_model=MessageResponse)
+def change_password(payload: ChangePasswordRequest, user: TaiKhoan = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not verify_password(payload.old_password, user.mat_khau_bam):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mật khẩu cũ không đúng")
+    if len(payload.new_password) < 6:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mật khẩu mới tối thiểu 6 ký tự")
+    user.mat_khau_bam = hash_password(payload.new_password)
+    db.commit()
+    return MessageResponse(message="Đổi mật khẩu thành công")
+
+
+@router.post("/forgot-password", response_model=MessageResponse)
+def forgot_password(payload: ForgotPasswordRequest):
+    # TODO (sau plan 1 tuần): tạo OTP, lưu DB, gửi email SMTP thật.
+    return MessageResponse(message="Tính năng đặt lại mật khẩu qua OTP sẽ được triển khai sau. Vui lòng liên hệ quản trị viên.")
