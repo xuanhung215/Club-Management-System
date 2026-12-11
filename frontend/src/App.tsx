@@ -28,11 +28,11 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/clubs" element={<ClubsPage />} />
           <Route path="/clubs/:id" element={<ClubDetailPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/events" element={<PlaceholderPage title="Sự kiện" note="Danh sách/đăng ký sự kiện sẽ triển khai Ngày 3." />} />
+          <Route path="/events" element={<PlaceholderPage title="Sự Kiện" note="Danh sách & đăng ký sự kiện sẽ triển khai Ngày 3." />} />
           <Route path="/score" element={<PlaceholderPage title="Điểm rèn luyện" note="Chấm ĐRL 5 tiêu chí sẽ triển khai Ngày 5." />} />
           <Route path="/evidence" element={<PlaceholderPage title="Minh chứng" note="Nộp & quản lý minh chứng sẽ triển khai Ngày 5 (upload triển khai sau)." />} />
         </Route>
+        <Route path="/profile" element={<ProfilePage />} />
       </Route>
 
       <Route element={<ProtectedRoute roles={["BCN_CLB", "BCH_LCD", "ADMIN_DOAN"]} />}>

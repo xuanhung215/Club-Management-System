@@ -5,10 +5,14 @@ export default {
     extend: {
       colors: {
         ptit: {
-          blue: "#1e5aa8",
-          blueDark: "#15457f",
-          yellow: "#f2c94c",
-          bg: "#f4f7fb",
+          red: "#A61D21",
+          redDark: "#8A1619",
+          redLight: "#C1272D",
+          pink: "#FAD7D7",
+          salmon: "#EA8A8A",
+          gray: "#EFEFEF",
+          surface: "#F7F7F7",
+          bg: "#FFFFFF",
         },
       },
     },

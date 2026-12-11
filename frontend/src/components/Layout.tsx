@@ -1,50 +1,130 @@
+import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import { ROLE_LABELS } from "../utils/labels";
+import ptitLogo from "../assets/logo-ptit.png";
 
 const nav = [
   { to: "/", label: "Trang chủ" },
-  { to: "/events", label: "Sự kiện" },
+  { to: "/events", label: "Sự Kiện" },
   { to: "/clubs", label: "Thông tin" },
   { to: "/score", label: "Điểm rèn luyện" },
   { to: "/evidence", label: "Minh chứng" },
 ];
 
 export default function Layout() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const [search, setSearch] = useState("");
+
+  const onSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = search.trim();
+    navigate(q ? `/clubs?q=${encodeURIComponent(q)}` : "/clubs");
+  };
+
   return (
-    <div className="min-h-screen bg-ptit-bg">
-      <header className="bg-white border-b">
-        <div className="max-w-6xl mx-auto px-4 py-2 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-full bg-ptit-blue text-white flex items-center justify-center font-bold text-sm">PTIT</div>
-            <div>
-              <div className="text-[11px] uppercase tracking-wide text-ptit-blue font-semibold">Học viện Công nghệ Bưu chính Viễn thông</div>
-              <div className="text-lg font-bold text-ptit-blue leading-tight">Cổng Quản Lý Câu Lạc Bộ</div>
+    <div className="min-h-screen bg-white text-gray-900">
+      <header className="bg-white sticky top-0 z-30">
+        {/* Hàng 1: Logo PTIT + Thanh tìm kiếm + Chuông thông báo + Avatar & MSSV */}
+        <div className="border-b border-gray-400">
+          <div className="w-full px-4 sm:px-6 lg:px-8 h-[76px] flex items-center justify-between gap-4">
+            {/* Logo & Tên cổng */}
+            <Link to="/" className="flex items-center gap-3 shrink-0">
+              <img
+                src={ptitLogo}
+                alt="Logo PTIT"
+                className="h-12 sm:h-14 w-auto object-contain shrink-0"
+              />
+              <div className="leading-tight">
+                <div className="text-[11px] sm:text-[12px] uppercase tracking-tight text-gray-600 font-medium">
+                  Học viện Công nghệ Bưu chính Viễn thông
+                </div>
+                <div className="text-[15px] sm:text-[18px] font-extrabold text-ptit-red uppercase tracking-tight mt-0.5">
+                  Cổng Quản Lý Câu Lạc Bộ
+                </div>
+              </div>
+            </Link>
+
+            {/* Thanh tìm kiếm + Chuông thông báo ở giữa */}
+            <div className="hidden md:flex items-center gap-3 flex-1 max-w-[560px] mx-4">
+              <form onSubmit={onSearch} className="relative flex-1">
+                <svg
+                  className="w-4 h-4 text-gray-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  viewBox="0 0 24 24"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+                </svg>
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Tìm kiếm"
+                  className="w-full border border-gray-500 rounded-xl pl-9 pr-4 py-1.5 text-[13px] text-gray-800 placeholder:text-gray-500 focus:outline-none focus:border-ptit-red"
+                />
+              </form>
+              <Link
+                to="/profile?tab=notifications"
+                title="Thông báo"
+                className="p-1.5 text-gray-700 hover:text-ptit-red transition"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 17h5l-1.4-1.4A2 2 0 0118 14.17V11a6 6 0 10-12 0v3.17a2 2 0 01-.6 1.43L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                  />
+                </svg>
+              </Link>
             </div>
-          </div>
-          <div className="flex items-center gap-4 text-sm">
-            <span className="text-gray-500 hidden md:inline">🔔</span>
-            <div className="text-right">
-              <div className="font-semibold text-ptit-blueDark">{user?.ho_ten || user?.ten_dang_nhap}</div>
-              <div className="text-xs text-gray-500">{user?.mssv || user?.vai_tro}</div>
-            </div>
-            <button onClick={() => { logout(); navigate("/login"); }} className="text-sm text-red-600 hover:underline">Đăng xuất</button>
+
+            {/* Thông tin sinh viên (nhấn để vào Hồ sơ cá nhân) */}
+            <Link to="/profile" className="flex items-center gap-3 shrink-0 group">
+              <div className="w-11 h-11 rounded-full bg-[#DCEEFF] text-[#9BC5EB] flex items-center justify-center overflow-hidden shrink-0">
+                <svg className="w-8 h-8 translate-y-1" fill="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
+                </svg>
+              </div>
+              <div className="text-center sm:text-left leading-tight">
+                <div className="text-[15px] sm:text-[16px] font-bold text-gray-900 group-hover:text-ptit-red transition">
+                  {user?.mssv || user?.ten_dang_nhap}
+                </div>
+                <div className="text-[12px] text-gray-700 mt-0.5">
+                  {user?.ho_ten || (user?.vai_tro ? ROLE_LABELS[user.vai_tro] : "")}
+                </div>
+              </div>
+            </Link>
           </div>
         </div>
-        <nav className="bg-ptit-blue">
-          <div className="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto">
+
+        {/* Hàng 2: Thanh điều hướng nền trắng + gạch chân đỏ dưới mục đang chọn */}
+        <nav className="bg-white border-b border-gray-100">
+          <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto">
             {nav.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.to === "/"}
-                className={({ isActive }) => `px-4 py-3 text-sm font-medium whitespace-nowrap ${isActive ? "bg-ptit-blueDark text-white" : "text-blue-100 hover:bg-ptit-blueDark/60"}`}>
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.to === "/"}
+                className={({ isActive }) =>
+                  `relative flex-1 text-center py-3 px-3 text-[15px] sm:text-[16px] whitespace-nowrap transition ${
+                    isActive
+                      ? "font-bold text-ptit-red after:content-[''] after:absolute after:left-1/2 after:-translate-x-1/2 after:bottom-0.5 after:w-28 after:h-[3px] after:bg-ptit-red after:rounded-full"
+                      : "font-semibold text-gray-900 hover:text-ptit-red"
+                  }`
+                }
+              >
                 {n.label}
               </NavLink>
             ))}
-            <Link to="/profile" className="ml-auto px-4 py-3 text-sm text-blue-100 hover:bg-ptit-blueDark/60 whitespace-nowrap">Hồ sơ cá nhân</Link>
           </div>
         </nav>
       </header>
-      <main className="max-w-6xl mx-auto px-4 py-6">
+
+      <main className="w-full px-4 sm:px-6 lg:px-8 py-4">
         <Outlet />
       </main>
     </div>

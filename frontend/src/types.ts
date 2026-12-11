@@ -11,6 +11,7 @@ export interface AuthUser {
   ma_sinh_vien?: number | null;
   ma_clb?: number | null;
   ma_chi_doan?: number | null;
+  ma_chi_doan_list?: number[];
 }
 
 export interface LoginResponse extends AuthUser {

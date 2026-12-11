@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey,
-    Integer, Numeric, String, Text, UniqueConstraint, func
+    Index, Integer, Numeric, String, Text, UniqueConstraint, func, text
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -97,7 +97,15 @@ class ThanhVienCLB(Base):
 
 class DonGiaNhapCLB(Base):
     __tablename__ = "don_gia_nhap_clb"
-    __table_args__ = (UniqueConstraint("ma_sinh_vien", "ma_clb", "trang_thai", name="uq_don_gia_nhap"),)
+    __table_args__ = (
+        Index(
+            "uq_don_gia_nhap_cho_duyet",
+            "ma_sinh_vien",
+            "ma_clb",
+            unique=True,
+            postgresql_where=text("trang_thai = 'CHO_DUYET'"),
+        ),
+    )
     ma_don: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     ma_sinh_vien: Mapped[int] = mapped_column(ForeignKey("sinh_vien.ma_sinh_vien"), nullable=False, index=True)
     ma_clb: Mapped[int] = mapped_column(ForeignKey("cau_lac_bo.ma_clb"), nullable=False, index=True)

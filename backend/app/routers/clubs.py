@@ -8,11 +8,16 @@ from app.schemas.club import ClubDetail, ClubEventOut, ClubListItem, ClubMemberO
 router = APIRouter(prefix="/api/clubs", tags=["clubs"])
 
 
+PUBLIC_EVENT_STATUSES = ("DA_DUYET", "DANG_DIEN_RA", "DA_CHOT", "DA_KET_THUC")
+
+
 @router.get("", response_model=list[ClubListItem])
-def list_clubs(q: str | None = None, db: Session = Depends(get_db)):
+def list_clubs(q: str | None = None, loai_hinh: str | None = None, db: Session = Depends(get_db)):
     query = db.query(CauLacBo).filter(CauLacBo.trang_thai == "HOAT_DONG")
-    if q:
-        query = query.filter(CauLacBo.ten.ilike(f"%{q}%"))
+    if q and q.strip():
+        query = query.filter(CauLacBo.ten.ilike(f"%{q.strip()}%"))
+    if loai_hinh and loai_hinh.strip():
+        query = query.filter(CauLacBo.loai_hinh == loai_hinh.strip())
     return query.order_by(CauLacBo.ten).all()
 
 
@@ -32,7 +37,7 @@ def club_detail(club_id: int, db: Session = Depends(get_db)):
     )
     events = (
         db.query(HoatDong)
-        .filter(HoatDong.ma_clb == club_id)
+        .filter(HoatDong.ma_clb == club_id, HoatDong.trang_thai.in_(PUBLIC_EVENT_STATUSES))
         .order_by(HoatDong.thoi_gian_bat_dau.desc())
         .limit(20)
         .all()

@@ -6,10 +6,10 @@ from decimal import Decimal
 
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
-from sqlalchemy import func
+from sqlalchemy import func, text
 from app.models.models import (
     AuditLog, BaiDangCLB, BanChuyenMon, CauLacBo, ChiDoan, HoatDong,
-    KyRenLuyen, SinhVien, TaiKhoan, TieuChiRenLuyen, VaiTro,
+    KyRenLuyen, SinhVien, TaiKhoan, ThanhVienCLB, TieuChiRenLuyen, VaiTro,
 )
 
 
@@ -28,6 +28,13 @@ def run():
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        # Cập nhật constraint bảng don_gia_nhap_clb nếu DB cũ đã tạo trước đó
+        db.execute(text("ALTER TABLE don_gia_nhap_clb DROP CONSTRAINT IF EXISTS uq_don_gia_nhap"))
+        db.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_don_gia_nhap_cho_duyet "
+            "ON don_gia_nhap_clb (ma_sinh_vien, ma_clb) WHERE trang_thai = 'CHO_DUYET'"
+        ))
+        db.flush()
         # 1) Vai trò
         roles = {}
         for code, desc in [
@@ -47,6 +54,9 @@ def run():
         bch_lcd_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bch_lcd"}, {
             "mat_khau_bam": pw, "ma_vai_tro": roles["BCH_LCD"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
+        bch_lcd2_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bch_lcd_2"}, {
+            "mat_khau_bam": pw, "ma_vai_tro": roles["BCH_LCD"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+        })
         bcn_clb_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bcn_clb"}, {
             "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
@@ -57,15 +67,17 @@ def run():
             "mat_khau_bam": pw, "ma_vai_tro": roles["SINH_VIEN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
 
-        # 3) Chi đoàn
+        # 3) Chi đoàn (tách 2 Bí thư để test phân quyền phạm vi)
         cd1, _ = get_or_create(db, ChiDoan, {"ten": "D24CQPT01-N", "nam_hoc": "2024-2025"}, {
             "ma_bi_thu": bch_lcd_acc.ma_tai_khoan, "trang_thai": "HOAT_DONG",
         })
         cd2, _ = get_or_create(db, ChiDoan, {"ten": "D24CQCE01-N", "nam_hoc": "2024-2025"}, {
-            "ma_bi_thu": bch_lcd_acc.ma_tai_khoan, "trang_thai": "HOAT_DONG",
+            "ma_bi_thu": bch_lcd2_acc.ma_tai_khoan, "trang_thai": "HOAT_DONG",
         })
+        if cd2.ma_bi_thu != bch_lcd2_acc.ma_tai_khoan:
+            cd2.ma_bi_thu = bch_lcd2_acc.ma_tai_khoan
 
-        # 4) Sinh viên mẫu
+        # 4) Sinh viên mẫu (bao gồm hồ sơ cho BCN CLB để gắn ma_clb)
         sv, _ = get_or_create(db, SinhVien, {"mssv": "N24DCPT015"}, {
             "ma_tai_khoan": sv_acc.ma_tai_khoan, "ho_ten": "Trương Nguyễn Mỹ Hạnh",
             "email": "n24dcpt015@student.ptithcm.edu.vn", "so_dien_thoai": "0900000015",
@@ -76,6 +88,12 @@ def run():
             "ma_tai_khoan": sv2_acc.ma_tai_khoan, "ho_ten": "Nguyễn Văn An",
             "email": "n24dcpt001@student.ptithcm.edu.vn", "so_dien_thoai": "0900000001",
             "ma_chi_doan": cd2.ma_chi_doan, "trang_thai_doan": "DANG_SINH_HOAT",
+        })
+        sv_bcn, _ = get_or_create(db, SinhVien, {"mssv": "N24DCPT099"}, {
+            "ma_tai_khoan": bcn_clb_acc.ma_tai_khoan, "ho_ten": "Trần Minh Quân",
+            "email": "n24dcpt099@student.ptithcm.edu.vn", "so_dien_thoai": "0900000099",
+            "ma_chi_doan": cd1.ma_chi_doan, "ngay_vao_doan": date(2020, 3, 26),
+            "trang_thai_doan": "DANG_SINH_HOAT",
         })
 
         # 5) CLB mẫu (theo PDF)
@@ -98,8 +116,23 @@ def run():
             clubs.append(c)
 
         # Ban chuyên môn cho CLB C.MC
-        for ban in ["Ban Nội dung", "Ban Kỹ thuật", "Ban Hậu cần"]:
-            get_or_create(db, BanChuyenMon, {"ma_clb": clubs[1].ma_clb, "ten_ban": ban}, {"mo_ta": f"{ban} của CLB C.MC"})
+        cmc_bans = {}
+        for ban in ["Ban Điều hành", "Ban Nội dung", "Ban Kỹ thuật", "Ban Hậu cần"]:
+            b_obj, _ = get_or_create(db, BanChuyenMon, {"ma_clb": clubs[1].ma_clb, "ten_ban": ban}, {"mo_ta": f"{ban} của CLB C.MC"})
+            cmc_bans[ban] = b_obj
+
+        # Thành viên mẫu cho CLB
+        get_or_create(db, ThanhVienCLB, {"ma_sinh_vien": sv_bcn.ma_sinh_vien, "ma_clb": clubs[1].ma_clb}, {
+            "ma_ban": cmc_bans["Ban Điều hành"].ma_ban, "chuc_vu": "Chủ nhiệm CLB",
+            "trang_thai": "DANG_HOAT_DONG", "ngay_tham_gia": date(2023, 9, 1),
+        })
+        get_or_create(db, ThanhVienCLB, {"ma_sinh_vien": sv.ma_sinh_vien, "ma_clb": clubs[1].ma_clb}, {
+            "ma_ban": cmc_bans["Ban Nội dung"].ma_ban, "chuc_vu": "Thành viên",
+            "trang_thai": "DANG_HOAT_DONG", "ngay_tham_gia": date(2024, 10, 1),
+        })
+        get_or_create(db, ThanhVienCLB, {"ma_sinh_vien": sv2.ma_sinh_vien, "ma_clb": clubs[0].ma_clb}, {
+            "chuc_vu": "Thành viên", "trang_thai": "DANG_HOAT_DONG", "ngay_tham_gia": date(2024, 10, 5),
+        })
 
         # 6) Kỳ rèn luyện + 5 tiêu chí (tổng = 100)
         ky, _ = get_or_create(db, KyRenLuyen, {"ten": "Học kỳ I (2024 - 2025)", "nam_hoc": "2024-2025", "hoc_ky": "HK1"}, {
@@ -112,10 +145,43 @@ def run():
             (4, "Đánh giá về ý thức công dân", Decimal("25.00")),
             (5, "Đánh giá về ý thức và kết quả tham gia Câu lạc bộ", Decimal("10.00")),
         ]
+        tc_objs = {}
         for thu_tu, ten, diem in criteria:
-            get_or_create(db, TieuChiRenLuyen, {"ma_ky_ren_luyen": ky.ma_ky_ren_luyen, "thu_tu": thu_tu}, {
+            tc, _ = get_or_create(db, TieuChiRenLuyen, {"ma_ky_ren_luyen": ky.ma_ky_ren_luyen, "thu_tu": thu_tu}, {
                 "ten": ten, "diem_toi_da": diem, "mo_ta": f"Tiêu chí {thu_tu}",
             })
+            tc_objs[thu_tu] = tc
+
+        # Sự kiện mẫu cho CLB C.MC
+        now = datetime.now()
+        get_or_create(db, HoatDong, {"ten": "Workshop Hướng sao cho đúng - Mùa 3", "ma_clb": clubs[1].ma_clb}, {
+            "ma_nguoi_tao": bcn_clb_acc.ma_tai_khoan,
+            "mo_ta": "Chuỗi workshop chia sẻ kỹ năng truyền thông, thiết kế và định hướng nghề nghiệp cho sinh viên PTIT.",
+            "thoi_gian_bat_dau": now + timedelta(days=5),
+            "thoi_gian_ket_thuc": now + timedelta(days=5, hours=3),
+            "dia_diem": "Hội trường A - PTIT HCM",
+            "mo_dang_ky": True,
+            "han_dang_ky": now + timedelta(days=4),
+            "so_luong_toi_da": 150,
+            "diem_ren_luyen_quy_doi": Decimal("5.00"),
+            "ma_ky_ren_luyen": ky.ma_ky_ren_luyen,
+            "ma_tieu_chi": tc_objs[5].ma_tieu_chi,
+            "trang_thai": "DA_DUYET",
+        })
+        get_or_create(db, HoatDong, {"ten": "Talkshow Tư duy Sáng tạo Nội dung Số", "ma_clb": clubs[1].ma_clb}, {
+            "ma_nguoi_tao": bcn_clb_acc.ma_tai_khoan,
+            "mo_ta": "Giao lưu cùng diễn giả khách mời về quy trình sản xuất nội dung số chuyên nghiệp.",
+            "thoi_gian_bat_dau": now - timedelta(hours=1),
+            "thoi_gian_ket_thuc": now + timedelta(hours=2),
+            "dia_diem": "Phòng 2B01 - PTIT HCM",
+            "mo_dang_ky": True,
+            "han_dang_ky": now - timedelta(hours=2),
+            "so_luong_toi_da": 80,
+            "diem_ren_luyen_quy_doi": Decimal("3.00"),
+            "ma_ky_ren_luyen": ky.ma_ky_ren_luyen,
+            "ma_tieu_chi": tc_objs[3].ma_tieu_chi,
+            "trang_thai": "DANG_DIEN_RA",
+        })
 
         # 7) Bài đăng mẫu trang chủ
         get_or_create(db, BaiDangCLB, {"tieu_de": "RECAP | MỘT KHỞI ĐẦU RỰC RỠ"}, {

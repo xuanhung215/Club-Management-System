@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class StudentMe(BaseModel):
@@ -20,12 +20,27 @@ class StudentMe(BaseModel):
 
 class StudentMeUpdate(BaseModel):
     so_dien_thoai: str | None = Field(default=None, pattern=r"^\d{10}$")
-    email: str | None = None
+    email: EmailStr | None = None
     dia_chi: str | None = None
+
+    @field_validator("so_dien_thoai", "email", "dia_chi", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
 
 
 class ReviewRequestCreate(BaseModel):
-    noi_dung: str | None = None
+    noi_dung: str = Field(..., min_length=1, max_length=2000)
+
+    @field_validator("noi_dung", mode="before")
+    @classmethod
+    def strip_content(cls, v):
+        if isinstance(v, str):
+            return v.strip()
+        return v
 
 
 class ReviewRequestOut(BaseModel):

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -14,11 +15,17 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 def _find_user(db: Session, identifier: str) -> TaiKhoan | None:
-    identifier = identifier.strip()
-    user = db.query(TaiKhoan).filter(TaiKhoan.ten_dang_nhap == identifier).first()
+    ident_lower = identifier.strip().lower()
+    if not ident_lower:
+        return None
+    user = db.query(TaiKhoan).filter(func.lower(TaiKhoan.ten_dang_nhap) == ident_lower).first()
     if user:
         return user
-    sv = db.query(SinhVien).filter((SinhVien.mssv == identifier) | (SinhVien.email == identifier)).first()
+    sv = (
+        db.query(SinhVien)
+        .filter((func.lower(SinhVien.mssv) == ident_lower) | (func.lower(SinhVien.email) == ident_lower))
+        .first()
+    )
     if sv and sv.ma_tai_khoan:
         return db.query(TaiKhoan).filter(TaiKhoan.ma_tai_khoan == sv.ma_tai_khoan).first()
     return None
@@ -33,8 +40,14 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản đã bị khóa")
 
     ctx = get_user_context(db, user)
+    if payload.expected_role and ctx["vai_tro"] != payload.expected_role:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tài khoản này không thuộc vai trò bạn đã chọn. Vui lòng chọn đúng vai trò.",
+        )
+
     token = create_access_token({"sub": str(user.ma_tai_khoan), "role": ctx["vai_tro"]})
-    return TokenResponse(access_token=token, **{k: ctx[k] for k in ["vai_tro", "ma_tai_khoan", "ho_ten", "ma_sinh_vien", "ma_clb", "ma_chi_doan"]})
+    return TokenResponse(access_token=token, **ctx)
 
 
 @router.get("/me", response_model=UserMe)

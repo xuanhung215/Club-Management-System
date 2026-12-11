@@ -1,114 +1,602 @@
 import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import type { ReviewRequest, StudentMe } from "../types";
+import { formatStatus, getErrorMessage } from "../utils/labels";
+
+type Section = "info" | "review" | "my-events" | "notifications" | "security";
+
+const VALID_SECTIONS: Section[] = ["info", "review", "my-events", "notifications", "security"];
 
 export default function ProfilePage() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab") as Section | null;
+  const [section, setSection] = useState<Section>(
+    initialTab && VALID_SECTIONS.includes(initialTab) ? initialTab : "info"
+  );
+
   const [me, setMe] = useState<StudentMe | null>(null);
+  const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ so_dien_thoai: "", email: "", dia_chi: "" });
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+
+  // Gửi xét duyệt
   const [requests, setRequests] = useState<ReviewRequest[]>([]);
-  const [reviewContent, setReviewContent] = useState("");
+  const [reviewForm, setReviewForm] = useState({
+    clb: "",
+    chuc_vu: "",
+    thoi_gian: "",
+    noi_dung: "",
+    ghi_chu: "",
+  });
   const [reviewMsg, setReviewMsg] = useState("");
+  const [reviewErr, setReviewErr] = useState("");
+
+  // Đổi mật khẩu
+  const [pwForm, setPwForm] = useState({ old_password: "", new_password: "", confirm_password: "" });
+  const [pwMsg, setPwMsg] = useState("");
+  const [pwErr, setPwErr] = useState("");
 
   const load = async () => {
-    const [meRes, rrRes] = await Promise.all([api.get<StudentMe>("/students/me"), api.get<ReviewRequest[]>("/students/me/review-requests")]);
+    const [meRes, rrRes] = await Promise.all([
+      api.get<StudentMe>("/students/me"),
+      api.get<ReviewRequest[]>("/students/me/review-requests"),
+    ]);
     setMe(meRes.data);
-    setForm({ so_dien_thoai: meRes.data.so_dien_thoai || "", email: meRes.data.email || "", dia_chi: meRes.data.dia_chi || "" });
+    setForm({
+      so_dien_thoai: meRes.data.so_dien_thoai || "",
+      email: meRes.data.email || "",
+      dia_chi: meRes.data.dia_chi || "",
+    });
     setRequests(rrRes.data);
   };
 
-  useEffect(() => { load().catch(() => setErr("Không tải được hồ sơ.")); }, []);
+  useEffect(() => {
+    load().catch(() => setErr("Không tải được hồ sơ sinh viên."));
+  }, []);
+
+  const selectSection = (s: Section) => {
+    setSection(s);
+    if (s === "info") setSearchParams({});
+    else setSearchParams({ tab: s });
+  };
 
   const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setMsg(""); setErr("");
-    if (form.so_dien_thoai && !/^\d{10}$/.test(form.so_dien_thoai)) { setErr("Số điện thoại phải đủ 10 chữ số."); return; }
+    e.preventDefault();
+    setMsg("");
+    setErr("");
+    if (form.so_dien_thoai && !/^\d{10}$/.test(form.so_dien_thoai.trim())) {
+      setErr("Số điện thoại phải đủ 10 chữ số.");
+      return;
+    }
     try {
-      await api.put("/students/me", { so_dien_thoai: form.so_dien_thoai || null, email: form.email || null, dia_chi: form.dia_chi || null });
-      setMsg("Đã cập nhật thông tin liên hệ.");
-      load();
-    } catch (e: any) { setErr(e?.response?.data?.detail || "Cập nhật thất bại."); }
+      await api.put("/students/me", {
+        so_dien_thoai: form.so_dien_thoai.trim() || null,
+        email: form.email.trim() || null,
+        dia_chi: form.dia_chi.trim() || null,
+      });
+      setMsg("Đã cập nhật thông tin liên hệ thành công.");
+      setEditing(false);
+      await load();
+    } catch (e: unknown) {
+      setErr(getErrorMessage(e, "Cập nhật thất bại."));
+    }
   };
 
   const submitReview = async (e: React.FormEvent) => {
-    e.preventDefault(); setReviewMsg("");
+    e.preventDefault();
+    setReviewMsg("");
+    setReviewErr("");
+    const parts = [
+      reviewForm.clb.trim() ? `CLB/Đội/Nhóm: ${reviewForm.clb.trim()}` : "",
+      reviewForm.chuc_vu.trim() ? `Chức vụ: ${reviewForm.chuc_vu.trim()}` : "",
+      reviewForm.thoi_gian.trim() ? `Thời gian: ${reviewForm.thoi_gian.trim()}` : "",
+      reviewForm.noi_dung.trim() ? `Nội dung: ${reviewForm.noi_dung.trim()}` : "",
+      reviewForm.ghi_chu.trim() ? `Ghi chú: ${reviewForm.ghi_chu.trim()}` : "",
+    ].filter(Boolean);
+
+    if (parts.length === 0) {
+      setReviewErr("Vui lòng nhập ít nhất thông tin hoạt động hoặc nội dung cần xét duyệt.");
+      return;
+    }
+
     try {
-      await api.post("/students/me/review-requests", { noi_dung: reviewContent || null });
-      setReviewContent("");
-      setReviewMsg("Đã gửi yêu cầu xét duyệt.");
+      await api.post("/students/me/review-requests", { noi_dung: parts.join(" | ") });
+      setReviewForm({ clb: "", chuc_vu: "", thoi_gian: "", noi_dung: "", ghi_chu: "" });
+      setReviewMsg("Đã gửi yêu cầu xét duyệt thành công.");
       const rr = await api.get<ReviewRequest[]>("/students/me/review-requests");
       setRequests(rr.data);
-    } catch (e: any) { setReviewMsg(e?.response?.data?.detail || "Gửi thất bại."); }
+    } catch (e: unknown) {
+      setReviewErr(getErrorMessage(e, "Gửi yêu cầu thất bại."));
+    }
   };
 
-  if (!me) return <div>{err || "Đang tải..."}</div>;
+  const changePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwMsg("");
+    setPwErr("");
+    if (pwForm.new_password.length < 6) {
+      setPwErr("Mật khẩu mới tối thiểu 6 ký tự.");
+      return;
+    }
+    if (pwForm.new_password !== pwForm.confirm_password) {
+      setPwErr("Mật khẩu xác nhận không khớp.");
+      return;
+    }
+    try {
+      const res = await api.post<{ message: string }>("/auth/change-password", {
+        old_password: pwForm.old_password,
+        new_password: pwForm.new_password,
+      });
+      setPwMsg(res.data.message);
+      setPwForm({ old_password: "", new_password: "", confirm_password: "" });
+    } catch (e: unknown) {
+      setPwErr(getErrorMessage(e, "Đổi mật khẩu thất bại."));
+    }
+  };
+
+  const menu: { key: Section; label: string }[] = [
+    { key: "info", label: "Thông tin sinh viên" },
+    { key: "review", label: "Gửi xét duyệt" },
+    { key: "my-events", label: "Sự kiện của tôi" },
+    { key: "notifications", label: "Thông báo" },
+    { key: "security", label: "Bảo mật và đăng nhập" },
+  ];
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-ptit-blueDark">Hồ sơ cá nhân</h1>
-      <div className="grid lg:grid-cols-2 gap-6">
-        <div className="bg-white rounded-xl border shadow-sm p-5 space-y-4">
-          <h2 className="font-semibold text-gray-800">Thông tin sinh viên</h2>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <Field label="Họ và tên" value={me.ho_ten} />
-            <Field label="MSSV" value={me.mssv} />
-            <Field label="Chi đoàn" value={me.ten_chi_doan || "-"} />
-            <Field label="Trạng thái Đoàn" value={me.trang_thai_doan} />
-            <Field label="Ngày vào Đoàn" value={me.ngay_vao_doan || "-"} />
-          </div>
-          <p className="text-xs text-gray-400">* Các trường định danh (Họ tên, MSSV, Chi đoàn) do hệ thống quản lý.</p>
+    <div className="min-h-screen bg-ptit-surface flex flex-col">
+      {/* Thanh tiêu đề đỏ thẫm trên cùng giống trang 16-18 mẫu thiết kế */}
+      <header className="bg-ptit-red text-white h-[66px] px-4 sm:px-7 flex items-center justify-between shadow-sm sticky top-0 z-30">
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 text-white hover:bg-white/15 px-2.5 py-1.5 rounded-xl transition"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span className="font-bold text-sm sm:text-base hidden sm:inline">Quay lại Trang chủ</span>
+        </Link>
 
-          <form onSubmit={save} className="space-y-3 border-t pt-4">
-            <h3 className="font-medium text-gray-800">Cập nhật thông tin liên hệ</h3>
-            <label className="block text-sm">Số điện thoại
-              <input value={form.so_dien_thoai} onChange={(e) => setForm({ ...form, so_dien_thoai: e.target.value })} className="mt-1 w-full border rounded-lg px-3 py-2" placeholder="10 chữ số" />
-            </label>
-            <label className="block text-sm">Email cá nhân
-              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="mt-1 w-full border rounded-lg px-3 py-2" placeholder="email@example.com" />
-            </label>
-            <label className="block text-sm">Địa chỉ
-              <input value={form.dia_chi} onChange={(e) => setForm({ ...form, dia_chi: e.target.value })} className="mt-1 w-full border rounded-lg px-3 py-2" />
-            </label>
-            {err && <div className="text-sm text-red-600">{err}</div>}
-            {msg && <div className="text-sm text-green-700">{msg}</div>}
-            <button className="bg-ptit-blue text-white px-4 py-2 rounded-lg">Lưu thay đổi</button>
-          </form>
-        </div>
-
-        <div className="bg-white rounded-xl border shadow-sm p-5 space-y-4">
-          <h2 className="font-semibold text-gray-800">Gửi xét duyệt hồ sơ</h2>
-          <form onSubmit={submitReview} className="space-y-3">
-            <label className="block text-sm">Nội dung / ghi chú
-              <textarea value={reviewContent} onChange={(e) => setReviewContent(e.target.value)} rows={4} className="mt-1 w-full border rounded-lg px-3 py-2" placeholder="Mô tả nội dung cần xét duyệt..." />
-            </label>
-            <div className="text-sm text-gray-500 border rounded-lg px-3 py-3 bg-gray-50">
-              Đính kèm minh chứng (JPG/PNG/PDF ≤ 5MB): <span className="text-amber-600 font-medium">Sẽ triển khai ở giai đoạn sau.</span>
+        {me && (
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-[#DCEEFF] text-[#9BC5EB] flex items-center justify-center overflow-hidden shrink-0 border-2 border-white/80">
+              <svg className="w-7 h-7 translate-y-1" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
+              </svg>
             </div>
-            {reviewMsg && <div className="text-sm text-blue-700">{reviewMsg}</div>}
-            <button className="bg-ptit-yellow text-ptit-blueDark font-semibold px-4 py-2 rounded-lg">Gửi xét duyệt</button>
-          </form>
+            <div className="leading-tight text-right sm:text-left">
+              <div className="text-[15px] font-extrabold tracking-wide">{me.mssv}</div>
+              <div className="text-[12px] text-white/90">{me.ho_ten}</div>
+            </div>
+          </div>
+        )}
+      </header>
 
-          <div className="border-t pt-4">
-            <h3 className="font-medium text-gray-800 mb-2">Lịch sử yêu cầu</h3>
-            <div className="space-y-2">
-              {requests.map((r) => (
-                <div key={r.ma_yeu_cau} className="border rounded-lg px-3 py-2 text-sm flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-gray-700">{r.noi_dung || "(Không có nội dung)"}</div>
-                    <div className="text-xs text-gray-400">{new Date(r.thoi_diem_gui).toLocaleString("vi-VN")}</div>
+      <div className="flex-1 flex flex-col md:flex-row">
+        {/* Sidebar trắng bên trái giống trang 16-18 mẫu thiết kế */}
+        <aside className="w-full md:w-[250px] bg-white border-b md:border-b-0 md:border-r border-gray-300 py-5 px-3.5 shrink-0">
+          <nav className="space-y-1.5">
+            {menu.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => selectSection(item.key)}
+                className={`w-full text-left px-4 py-2.5 rounded-xl text-[15px] transition ${
+                  section === item.key
+                    ? "bg-ptit-salmon/90 text-ptit-redDark font-bold shadow-xs"
+                    : "text-ptit-red font-semibold hover:bg-ptit-pink/50"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                navigate("/login");
+              }}
+              className="w-full text-left px-4 py-2.5 rounded-xl text-[15px] font-semibold text-ptit-red hover:bg-ptit-pink/60 transition"
+            >
+              Đăng xuất
+            </button>
+          </nav>
+        </aside>
+
+        {/* Nội dung chính bên phải */}
+        <main className="flex-1 p-5 sm:p-8 w-full">
+          {!me ? (
+            <div className="text-sm text-gray-600">{err || "Đang tải hồ sơ sinh viên..."}</div>
+          ) : (
+            <>
+              {/* Mục 1: Thông tin sinh viên (PDF trang 16) */}
+              {section === "info" && (
+                <div className="space-y-5">
+                  <h1 className="text-2xl font-extrabold text-ptit-red">Chào mừng {me.ho_ten}</h1>
+
+                  {/* Banner hồ sơ đỏ thẫm */}
+                  <div className="bg-ptit-red text-white rounded-2xl p-6 flex flex-wrap items-center gap-6 shadow-md">
+                    <div className="w-24 h-24 rounded-full bg-[#DCEEFF] text-[#9BC5EB] border-4 border-white/85 flex items-center justify-center overflow-hidden shrink-0">
+                      <svg className="w-16 h-16 translate-y-2" fill="currentColor" viewBox="0 0 24 24">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
+                      </svg>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-xl sm:text-2xl font-extrabold uppercase tracking-wide">
+                        {me.ho_ten}
+                      </div>
+                      <div className="text-[15px] font-bold text-white/95">{me.mssv}</div>
+                      <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                        <span className="bg-white/20 text-white text-xs font-semibold px-3.5 py-1 rounded-full">
+                          Sinh viên PTIT
+                        </span>
+                        <span className="bg-ptit-pink text-ptit-redDark text-xs font-bold px-3.5 py-1 rounded-full">
+                          {formatStatus(me.trang_thai_doan)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-xs px-2 py-1 rounded bg-blue-50 text-ptit-blue">{r.trang_thai}</span>
+
+                  {/* Thẻ chi tiết thông tin cá nhân */}
+                  <div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      <h2 className="text-[15px] font-extrabold text-ptit-red">Thông tin cá nhân</h2>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditing((v) => !v);
+                          setMsg("");
+                          setErr("");
+                        }}
+                        className="text-sm font-bold text-ptit-red hover:underline"
+                      >
+                        {editing ? "Hủy chỉnh sửa" : "Chỉnh sửa"}
+                      </button>
+                    </div>
+
+                    <form
+                      onSubmit={save}
+                      className="bg-white border border-gray-300 rounded-2xl p-6 shadow-sm space-y-5"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <ReadOnlyPill label="Họ và tên" value={me.ho_ten} />
+                        <ReadOnlyPill label="Mã số sinh viên" value={me.mssv} />
+                        <ReadOnlyPill label="Chi đoàn" value={me.ten_chi_doan || "Chưa cập nhật"} />
+                        <ReadOnlyPill label="Trạng thái Đoàn" value={formatStatus(me.trang_thai_doan)} />
+                        <ReadOnlyPill label="Ngày vào Đoàn" value={me.ngay_vao_doan || "Chưa cập nhật"} />
+
+                        {editing ? (
+                          <>
+                            <EditablePill
+                              label="Số điện thoại"
+                              value={form.so_dien_thoai}
+                              onChange={(v) => setForm({ ...form, so_dien_thoai: v })}
+                              placeholder="10 chữ số"
+                            />
+                            <EditablePill
+                              label="Email liên hệ"
+                              type="email"
+                              value={form.email}
+                              onChange={(v) => setForm({ ...form, email: v })}
+                              placeholder="email@student.ptithcm.edu.vn"
+                            />
+                            <div className="sm:col-span-2">
+                              <EditablePill
+                                label="Địa chỉ"
+                                value={form.dia_chi}
+                                onChange={(v) => setForm({ ...form, dia_chi: v })}
+                                placeholder="Nhập địa chỉ liên hệ"
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <ReadOnlyPill label="Số điện thoại" value={me.so_dien_thoai || "Chưa cập nhật"} />
+                            <ReadOnlyPill label="Email liên hệ" value={me.email || "Chưa cập nhật"} />
+                            <div className="sm:col-span-2">
+                              <ReadOnlyPill label="Địa chỉ" value={me.dia_chi || "Chưa cập nhật"} />
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {err && <div className="text-sm text-ptit-red font-medium">{err}</div>}
+                      {msg && <div className="text-sm text-green-700 font-medium">{msg}</div>}
+
+                      {editing ? (
+                        <div className="flex justify-end gap-3 pt-2 border-t">
+                          <button
+                            type="button"
+                            onClick={() => setEditing(false)}
+                            className="px-5 py-2 rounded-full border border-gray-400 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="submit"
+                            className="px-6 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-sm font-bold transition"
+                          >
+                            Lưu thay đổi
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-gray-500 pt-1">
+                          * Các thông tin định danh cố định do nhà trường quản lý. Nếu cần đính chính, vui lòng chọn mục{" "}
+                          <button
+                            type="button"
+                            onClick={() => selectSection("review")}
+                            className="text-ptit-red font-semibold hover:underline"
+                          >
+                            Gửi xét duyệt
+                          </button>
+                          .
+                        </p>
+                      )}
+                    </form>
+                  </div>
                 </div>
-              ))}
-              {requests.length === 0 && <div className="text-sm text-gray-500">Chưa có yêu cầu.</div>}
-            </div>
-          </div>
-        </div>
+              )}
+
+              {/* Mục 2: Gửi xét duyệt (PDF trang 17) */}
+              {section === "review" && (
+                <div className="space-y-5">
+                  <div>
+                    <h1 className="text-2xl font-extrabold text-ptit-red uppercase">GỬI XÉT DUYỆT</h1>
+                    <p className="text-sm text-ptit-red/80 mt-0.5">
+                      Gửi yêu cầu xác nhận thông tin tham gia Câu lạc bộ hoặc đính chính hồ sơ sinh viên
+                    </p>
+                  </div>
+
+                  <form onSubmit={submitReview} className="space-y-5">
+                    {/* Card 1: Thông tin hoạt động */}
+                    <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
+                      <h2 className="text-[16px] font-extrabold text-gray-900">Thông tin hoạt động</h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            Bạn thuộc CLB / Đội / Nhóm nào?
+                          </label>
+                          <input
+                            value={reviewForm.clb}
+                            onChange={(e) => setReviewForm({ ...reviewForm, clb: e.target.value })}
+                            placeholder="Ví dụ: CLB Truyền thông C.MC"
+                            className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            Chức vụ của bạn là gì?
+                          </label>
+                          <input
+                            value={reviewForm.chuc_vu}
+                            onChange={(e) => setReviewForm({ ...reviewForm, chuc_vu: e.target.value })}
+                            placeholder="Ví dụ: Thành viên Ban Nội dung"
+                            className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">Thời gian tham gia</label>
+                          <input
+                            value={reviewForm.thoi_gian}
+                            onChange={(e) => setReviewForm({ ...reviewForm, thoi_gian: e.target.value })}
+                            placeholder="Ví dụ: Học kỳ 1 năm học 2025 - 2026"
+                            className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-bold text-gray-700 mb-1">
+                            Nội dung cần xét duyệt / đính chính
+                          </label>
+                          <input
+                            value={reviewForm.noi_dung}
+                            onChange={(e) => setReviewForm({ ...reviewForm, noi_dung: e.target.value })}
+                            placeholder="Mô tả chi tiết yêu cầu của bạn..."
+                            className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Card 2: Thông tin xác minh (2 khung xanh nhạt nét đứt giống trang 17) */}
+                    <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
+                      <h2 className="text-[16px] font-extrabold text-gray-900">Thông tin xác minh</h2>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="bg-[#E0F5FE] border-2 border-dashed border-sky-400 rounded-2xl p-4 flex flex-col items-center justify-center text-center min-h-[115px]">
+                          <div className="text-sm font-bold text-sky-900">Tài liệu minh chứng</div>
+                          <p className="text-xs text-sky-800/80 mt-1">
+                            Đính kèm ảnh/PDF (≤ 5MB) sẽ được kích hoạt cùng module Upload Minh chứng ở Ngày 5.
+                          </p>
+                        </div>
+                        <div className="bg-[#E0F5FE] border-2 border-dashed border-sky-400 rounded-2xl p-4 flex flex-col">
+                          <label className="text-sm font-bold text-sky-900 mb-1.5">Ghi chú thêm (nếu có)</label>
+                          <textarea
+                            rows={2}
+                            value={reviewForm.ghi_chu}
+                            onChange={(e) => setReviewForm({ ...reviewForm, ghi_chu: e.target.value })}
+                            placeholder="Nhập ghi chú gửi Ban Chủ nhiệm / BCH Đoàn..."
+                            className="w-full bg-white/80 border border-sky-300 rounded-xl px-3 py-2 text-xs text-gray-800 focus:outline-none focus:border-ptit-red"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Hộp Lưu ý màu đỏ thẫm giống trang 17 */}
+                    <div className="bg-ptit-red text-white rounded-2xl p-4 text-sm space-y-1 shadow-sm">
+                      <div className="font-extrabold">Lưu ý:</div>
+                      <ul className="list-disc pl-5 text-white/95 text-xs sm:text-sm space-y-0.5">
+                        <li>Vui lòng cung cấp thông tin chính xác để Ban Chủ nhiệm CLB và BCH Đoàn đối chiếu.</li>
+                        <li>Thời gian xét duyệt dự kiến từ 3 – 5 ngày làm việc.</li>
+                      </ul>
+                    </div>
+
+                    {reviewErr && <div className="text-sm text-ptit-red font-medium">{reviewErr}</div>}
+                    {reviewMsg && <div className="text-sm text-green-700 font-medium">{reviewMsg}</div>}
+
+                    <div className="flex justify-center">
+                      <button
+                        type="submit"
+                        className="bg-ptit-red hover:bg-ptit-redDark text-white font-bold px-10 py-2.5 rounded-full shadow-sm transition"
+                      >
+                        Gửi xét duyệt
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Lịch sử yêu cầu đã gửi */}
+                  <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm">
+                    <h2 className="text-[15px] font-extrabold text-gray-900 mb-3">
+                      Lịch sử yêu cầu ({requests.length})
+                    </h2>
+                    <div className="space-y-2.5">
+                      {requests.map((r) => (
+                        <div
+                          key={r.ma_yeu_cau}
+                          className="bg-ptit-gray rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3 flex-wrap"
+                        >
+                          <div>
+                            <div className="font-medium text-gray-900">{r.noi_dung || "(Không có nội dung)"}</div>
+                            <div className="text-xs text-gray-500 mt-0.5">
+                              {new Date(r.thoi_diem_gui).toLocaleString("vi-VN")}
+                            </div>
+                          </div>
+                          <span className="text-xs px-3 py-1 rounded-full bg-ptit-pink text-ptit-redDark font-bold whitespace-nowrap">
+                            {formatStatus(r.trang_thai)}
+                          </span>
+                        </div>
+                      ))}
+                      {requests.length === 0 && (
+                        <div className="text-sm text-gray-500">Chưa có yêu cầu xét duyệt nào.</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Mục 3: Sự kiện của tôi (PDF trang 18) */}
+              {section === "my-events" && (
+                <div className="space-y-4">
+                  <h1 className="text-2xl font-extrabold text-ptit-red uppercase">SỰ KIỆN CỦA TÔI</h1>
+                  <div className="bg-white border-2 border-ptit-salmon rounded-2xl p-6 shadow-sm">
+                    <p className="text-sm text-gray-700">
+                      Danh sách sự kiện bạn đã đăng ký kèm thẻ <strong>Mã QR điểm danh cá nhân</strong> sẽ được triển khai ở <strong>Ngày 4</strong> theo kế hoạch.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Mục 4: Thông báo */}
+              {section === "notifications" && (
+                <div className="space-y-4">
+                  <h1 className="text-2xl font-extrabold text-ptit-red uppercase">THÔNG BÁO</h1>
+                  <div className="bg-white border border-gray-300 rounded-2xl p-6 shadow-sm">
+                    <p className="text-sm text-gray-700">
+                      Hộp thư thông báo sự kiện, kết quả xét duyệt và cập nhật điểm rèn luyện sẽ được hoàn thiện ở <strong>Ngày 6</strong>.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Mục 5: Bảo mật và đăng nhập */}
+              {section === "security" && (
+                <div className="space-y-4">
+                  <h1 className="text-2xl font-extrabold text-ptit-red uppercase">BẢO MẬT VÀ ĐĂNG NHẬP</h1>
+                  <div className="bg-white border border-gray-300 rounded-2xl p-6 shadow-sm max-w-lg">
+                    <p className="text-sm text-gray-600 mb-4">
+                      Đổi mật khẩu định kỳ để bảo vệ tài khoản sinh viên của bạn.
+                    </p>
+                    <form onSubmit={changePassword} className="space-y-3.5">
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-800 mb-1">Mật khẩu hiện tại</label>
+                        <input
+                          type="password"
+                          required
+                          value={pwForm.old_password}
+                          onChange={(e) => setPwForm({ ...pwForm, old_password: e.target.value })}
+                          className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-800 mb-1">
+                          Mật khẩu mới (tối thiểu 6 ký tự)
+                        </label>
+                        <input
+                          type="password"
+                          required
+                          value={pwForm.new_password}
+                          onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                          className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-gray-800 mb-1">Xác nhận mật khẩu mới</label>
+                        <input
+                          type="password"
+                          required
+                          value={pwForm.confirm_password}
+                          onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
+                          className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                        />
+                      </div>
+                      {pwErr && <div className="text-sm text-ptit-red font-medium">{pwErr}</div>}
+                      {pwMsg && <div className="text-sm text-green-700 font-medium">{pwMsg}</div>}
+                      <button
+                        type="submit"
+                        className="bg-ptit-red hover:bg-ptit-redDark text-white font-bold px-7 py-2.5 rounded-full text-sm transition"
+                      >
+                        Cập nhật mật khẩu
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </main>
       </div>
     </div>
   );
 }
 
-function Field({ label, value }: { label: string; value: string }) {
-  return <div><div className="text-gray-500">{label}</div><div className="font-medium text-gray-800">{value}</div></div>;
+function ReadOnlyPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-xs font-bold text-gray-600 mb-1">{label}</div>
+      <div className="bg-ptit-gray rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900 border border-gray-200">
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function EditablePill({
+  label,
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  type?: string;
+}) {
+  return (
+    <div>
+      <label className="block text-xs font-bold text-ptit-red mb-1">{label}</label>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full bg-white rounded-xl px-3.5 py-2.5 text-sm text-gray-900 border border-ptit-salmon focus:outline-none focus:border-ptit-red"
+      />
+    </div>
+  );
 }

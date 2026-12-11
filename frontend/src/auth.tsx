@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { api } from "./api";
-import type { AuthUser, LoginResponse } from "./types";
+import type { AuthUser, LoginResponse, Role } from "./types";
 
 type AuthCtx = {
   user: AuthUser | null;
   loading: boolean;
-  login: (identifier: string, password: string) => Promise<AuthUser>;
+  login: (identifier: string, password: string, expectedRole?: Role) => Promise<AuthUser>;
   logout: () => void;
   refresh: () => Promise<void>;
 };
@@ -18,7 +18,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = async () => {
     const token = localStorage.getItem("token");
-    if (!token) { setUser(null); setLoading(false); return; }
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     try {
       const res = await api.get<AuthUser>("/auth/me");
       setUser(res.data);
@@ -30,10 +34,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    void refresh();
+  }, []);
 
-  const login = async (identifier: string, password: string) => {
-    const res = await api.post<LoginResponse>("/auth/login", { identifier, password });
+  const login = async (identifier: string, password: string, expectedRole?: Role) => {
+    const res = await api.post<LoginResponse>("/auth/login", {
+      identifier,
+      password,
+      ...(expectedRole ? { expected_role: expectedRole } : {}),
+    });
     localStorage.setItem("token", res.data.access_token);
     const u: AuthUser = { ...res.data };
     setUser(u);
@@ -48,4 +58,5 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <Ctx.Provider value={{ user, loading, login, logout, refresh }}>{children}</Ctx.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(Ctx);

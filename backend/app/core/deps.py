@@ -18,10 +18,14 @@ def get_current_user(
     payload = decode_access_token(creds.credentials)
     if not payload or not payload.get("sub"):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token không hợp lệ")
+    try:
+        user_id = int(payload["sub"])
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token không hợp lệ")
     user = (
         db.query(TaiKhoan)
         .options(joinedload(TaiKhoan.vai_tro))
-        .filter(TaiKhoan.ma_tai_khoan == int(payload["sub"]))
+        .filter(TaiKhoan.ma_tai_khoan == user_id)
         .first()
     )
     if not user:
@@ -46,6 +50,7 @@ def get_user_context(db: Session, user: TaiKhoan) -> dict:
     sv = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == user.ma_tai_khoan).first()
     ma_clb = None
     ma_chi_doan = sv.ma_chi_doan if sv else None
+    ma_chi_doan_list: list[int] = [ma_chi_doan] if ma_chi_doan is not None else []
     if role == "BCN_CLB" and sv:
         tv = (
             db.query(ThanhVienCLB)
@@ -55,9 +60,10 @@ def get_user_context(db: Session, user: TaiKhoan) -> dict:
         if tv:
             ma_clb = tv.ma_clb
     if role == "BCH_LCD":
-        cd = db.query(ChiDoan).filter(ChiDoan.ma_bi_thu == user.ma_tai_khoan).first()
-        if cd:
-            ma_chi_doan = cd.ma_chi_doan
+        cds = db.query(ChiDoan).filter(ChiDoan.ma_bi_thu == user.ma_tai_khoan).all()
+        if cds:
+            ma_chi_doan_list = [cd.ma_chi_doan for cd in cds]
+            ma_chi_doan = ma_chi_doan_list[0]
     return {
         "ma_tai_khoan": user.ma_tai_khoan,
         "ten_dang_nhap": user.ten_dang_nhap,
@@ -69,4 +75,5 @@ def get_user_context(db: Session, user: TaiKhoan) -> dict:
         "ma_sinh_vien": sv.ma_sinh_vien if sv else None,
         "ma_clb": ma_clb,
         "ma_chi_doan": ma_chi_doan,
+        "ma_chi_doan_list": ma_chi_doan_list,
     }
