@@ -72,6 +72,9 @@ class CauLacBo(Base):
     slogan: Mapped[str | None] = mapped_column(String(255))
     loai_hinh: Mapped[str | None] = mapped_column(String(50))
     logo_url: Mapped[str | None] = mapped_column(String(500))
+    anh_bia_url: Mapped[str | None] = mapped_column(String(500))
+    lien_he: Mapped[str | None] = mapped_column(String(255))
+    dia_diem: Mapped[str | None] = mapped_column(String(255))
     trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="HOAT_DONG")
 
 
@@ -156,6 +159,11 @@ class HoatDong(Base):
     diem_ren_luyen_quy_doi: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     ma_ky_ren_luyen: Mapped[int | None] = mapped_column(ForeignKey("ky_ren_luyen.ma_ky_ren_luyen"), index=True)
     ma_tieu_chi: Mapped[int | None] = mapped_column(ForeignKey("tieu_chi_ren_luyen.ma_tieu_chi"), index=True)
+    anh_bia_url: Mapped[str | None] = mapped_column(String(500))
+    frame_minh_chung_url: Mapped[str | None] = mapped_column(String(500))
+    tags: Mapped[str | None] = mapped_column(String(255))
+    dien_gia: Mapped[str | None] = mapped_column(String(255))
+    anh_dien_gia_url: Mapped[str | None] = mapped_column(String(500))
     trang_thai: Mapped[str] = mapped_column(String(30), nullable=False, default="CHO_DUYET")
     ly_do_tu_choi: Mapped[str | None] = mapped_column(Text)
 
@@ -168,6 +176,8 @@ class DangKy(Base):
     ma_hoat_dong: Mapped[int] = mapped_column(ForeignKey("hoat_dong.ma_hoat_dong"), nullable=False, index=True)
     thoi_diem_dang_ky: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
     trang_thai: Mapped[str] = mapped_column(String(30), nullable=False, default="DA_DANG_KY")
+    ma_qr: Mapped[str | None] = mapped_column(String(120), unique=True)
+    ghi_chu: Mapped[str | None] = mapped_column(Text)
 
 
 class PhienQR(Base):

@@ -60,6 +60,9 @@ def run():
         bcn_clb_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bcn_clb"}, {
             "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
+        bcn_ketnoi_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bcn_ketnoi"}, {
+            "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+        })
         sv_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "n24dcpt015"}, {
             "mat_khau_bam": pw, "ma_vai_tro": roles["SINH_VIEN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
@@ -95,6 +98,12 @@ def run():
             "ma_chi_doan": cd1.ma_chi_doan, "ngay_vao_doan": date(2020, 3, 26),
             "trang_thai_doan": "DANG_SINH_HOAT",
         })
+        sv_bcn_ketnoi, _ = get_or_create(db, SinhVien, {"mssv": "N24DCPT098"}, {
+            "ma_tai_khoan": bcn_ketnoi_acc.ma_tai_khoan, "ho_ten": "Lê Hoàng Nam",
+            "email": "n24dcpt098@student.ptithcm.edu.vn", "so_dien_thoai": "0900000098",
+            "ma_chi_doan": cd1.ma_chi_doan, "ngay_vao_doan": date(2020, 3, 26),
+            "trang_thai_doan": "DANG_SINH_HOAT",
+        })
 
         # 5) CLB mẫu (theo PDF)
         clubs_data = [
@@ -115,6 +124,17 @@ def run():
             })
             clubs.append(c)
 
+        # Ban chuyên môn cho CLB Kết Nối
+        ketnoi_bans = {}
+        for ban, desc in [
+            ("Ban Điều hành", "Điều phối chung hoạt động, kế hoạch và nhân sự CLB Kết Nối."),
+            ("Ban Sự kiện", "Lên ý tưởng, tổ chức chương trình kết nối và hoạt động sinh viên."),
+            ("Ban Truyền thông", "Quản lý fanpage, thiết kế ấn phẩm và lan tỏa hoạt động CLB."),
+            ("Ban Đối ngoại", "Kết nối nhà tài trợ, đối tác và các CLB/Đội/Nhóm trong trường."),
+        ]:
+            b_obj, _ = get_or_create(db, BanChuyenMon, {"ma_clb": clubs[0].ma_clb, "ten_ban": ban}, {"mo_ta": desc})
+            ketnoi_bans[ban] = b_obj
+
         # Ban chuyên môn cho CLB C.MC
         cmc_bans = {}
         for ban in ["Ban Điều hành", "Ban Nội dung", "Ban Kỹ thuật", "Ban Hậu cần"]:
@@ -122,6 +142,10 @@ def run():
             cmc_bans[ban] = b_obj
 
         # Thành viên mẫu cho CLB
+        get_or_create(db, ThanhVienCLB, {"ma_sinh_vien": sv_bcn_ketnoi.ma_sinh_vien, "ma_clb": clubs[0].ma_clb}, {
+            "ma_ban": ketnoi_bans["Ban Điều hành"].ma_ban, "chuc_vu": "Chủ nhiệm CLB",
+            "trang_thai": "DANG_HOAT_DONG", "ngay_tham_gia": date(2023, 9, 1),
+        })
         get_or_create(db, ThanhVienCLB, {"ma_sinh_vien": sv_bcn.ma_sinh_vien, "ma_clb": clubs[1].ma_clb}, {
             "ma_ban": cmc_bans["Ban Điều hành"].ma_ban, "chuc_vu": "Chủ nhiệm CLB",
             "trang_thai": "DANG_HOAT_DONG", "ngay_tham_gia": date(2023, 9, 1),
@@ -166,7 +190,7 @@ def run():
             "diem_ren_luyen_quy_doi": Decimal("5.00"),
             "ma_ky_ren_luyen": ky.ma_ky_ren_luyen,
             "ma_tieu_chi": tc_objs[5].ma_tieu_chi,
-            "trang_thai": "DA_DUYET",
+            "trang_thai": "DA_DANG_TAI",
         })
         get_or_create(db, HoatDong, {"ten": "Talkshow Tư duy Sáng tạo Nội dung Số", "ma_clb": clubs[1].ma_clb}, {
             "ma_nguoi_tao": bcn_clb_acc.ma_tai_khoan,
@@ -207,7 +231,7 @@ def run():
         print(f"- Sinh viên: {db.query(SinhVien).count()}")
         print(f"- CLB: {db.query(CauLacBo).count()}")
         print(f"- Kỳ rèn luyện: {ky.ten} (tong diem toi da = {total})")
-        print("Tài khoản test (mật khẩu 123456): admin_doan / bch_lcd / bcn_clb / n24dcpt015")
+        print("Tài khoản test (mật khẩu 123456): admin_doan / bch_lcd / bcn_clb (C.MC) / bcn_ketnoi (CLB Kết Nối) / n24dcpt015")
     except Exception:
         db.rollback()
         raise

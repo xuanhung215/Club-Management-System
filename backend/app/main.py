@@ -1,12 +1,20 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.models import models  # noqa: F401
-from app.routers import auth, clubs, home, students
+from app.routers import attendance, auth, clubs, events, home, students, uploads
 
 app = FastAPI(title=settings.app_name)
+
+UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,
@@ -20,12 +28,30 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup():
     Base.metadata.create_all(bind=engine)
+    # Bổ sung cột mới an toàn nếu DB đã tồn tại từ Ngày 1
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE dang_ky ADD COLUMN IF NOT EXISTS ma_qr VARCHAR(120)"))
+        conn.execute(text("ALTER TABLE dang_ky ADD COLUMN IF NOT EXISTS ghi_chu TEXT"))
+        conn.execute(
+            text("CREATE UNIQUE INDEX IF NOT EXISTS uq_dang_ky_ma_qr ON dang_ky (ma_qr) WHERE ma_qr IS NOT NULL")
+        )
+        conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS anh_bia_url VARCHAR(500)"))
+        conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS frame_minh_chung_url VARCHAR(500)"))
+        conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS tags VARCHAR(255)"))
+        conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS dien_gia VARCHAR(255)"))
+        conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS anh_dien_gia_url VARCHAR(500)"))
+        conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS anh_bia_url VARCHAR(500)"))
+        conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS lien_he VARCHAR(255)"))
+        conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS dia_diem VARCHAR(255)"))
 
 
 app.include_router(auth.router)
 app.include_router(home.router)
 app.include_router(clubs.router)
 app.include_router(students.router)
+app.include_router(events.router)
+app.include_router(attendance.router)
+app.include_router(uploads.router)
 
 
 @app.get("/api/health")

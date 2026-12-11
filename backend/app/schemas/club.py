@@ -29,7 +29,48 @@ class ClubEventOut(BaseModel):
     thoi_gian_bat_dau: datetime | None = None
     thoi_gian_ket_thuc: datetime | None = None
     dia_diem: str | None = None
+    anh_bia_url: str | None = None
     trang_thai: str
+
+
+class ClubUpdate(BaseModel):
+    ten: str | None = None
+    mo_ta: str | None = None
+    su_menh: str | None = None
+    nhiem_vu: str | None = None
+    slogan: str | None = None
+    loai_hinh: str | None = None
+    logo_url: str | None = None
+    anh_bia_url: str | None = None
+    lien_he: str | None = None
+    dia_diem: str | None = None
+
+
+class DepartmentCreate(BaseModel):
+    ten_ban: str
+    mo_ta: str | None = None
+
+
+class DepartmentUpdate(BaseModel):
+    ten_ban: str | None = None
+    mo_ta: str | None = None
+
+
+class JoinClubRequest(BaseModel):
+    ly_do: str | None = None
+
+
+class ApplicationReviewRequest(BaseModel):
+    action: str  # APPROVE | REJECT
+    ma_ban: int | None = None
+    chuc_vu: str | None = None
+    ly_do_tu_choi: str | None = None
+
+
+class MemberUpdateRequest(BaseModel):
+    ma_ban: int | None = None
+    chuc_vu: str | None = None
+    trang_thai: str | None = None  # DANG_HOAT_DONG | TAM_DUNG | ROI_CLB | TOT_NGHIEP
 
 
 class ClubDetail(BaseModel):
@@ -41,6 +82,9 @@ class ClubDetail(BaseModel):
     slogan: str | None = None
     loai_hinh: str | None = None
     logo_url: str | None = None
+    anh_bia_url: str | None = None
+    lien_he: str | None = None
+    dia_diem: str | None = None
     trang_thai: str
     ban_chuyen_mon: list[dict]
     thanh_vien: list[ClubMemberOut]

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api } from "../api";
+import { api, resolveMediaUrl } from "../api";
 import type { Club } from "../types";
 import { CLUB_CATEGORY_LABELS, formatClubCategory } from "../utils/labels";
 
@@ -150,7 +150,7 @@ export default function ClubsPage() {
               >
                 <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-white shadow-sm flex flex-col items-center justify-center overflow-hidden border border-white group-hover:scale-105 group-hover:shadow-md transition-all duration-200">
                   {c.logo_url ? (
-                    <img src={c.logo_url} alt={c.ten} className="w-full h-full object-cover" />
+                    <img src={resolveMediaUrl(c.logo_url) || ""} alt={c.ten} className="w-full h-full object-cover" />
                   ) : (
                     <>
                       <span className="text-2xl sm:text-3xl font-black text-ptit-red tracking-tight">

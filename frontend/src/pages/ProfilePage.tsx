@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api } from "../api";
+import { QRCodeSVG } from "qrcode.react";
+import { api, resolveMediaUrl } from "../api";
 import { useAuth } from "../auth";
-import type { ReviewRequest, StudentMe } from "../types";
+import type { MyEventTicket, ReviewRequest, StudentMe } from "../types";
 import { formatStatus, getErrorMessage } from "../utils/labels";
 
 type Section = "info" | "review" | "my-events" | "notifications" | "security";
@@ -41,10 +42,78 @@ export default function ProfilePage() {
   const [pwMsg, setPwMsg] = useState("");
   const [pwErr, setPwErr] = useState("");
 
+  // Sự kiện của tôi (Vé QR)
+  const [myEvents, setMyEvents] = useState<MyEventTicket[]>([]);
+  const [zoomTicket, setZoomTicket] = useState<MyEventTicket | null>(null);
+  const [ticketMsg, setTicketMsg] = useState("");
+  const [ticketErr, setTicketErr] = useState("");
+  const [cancelingId, setCancelingId] = useState<number | null>(null);
+
+  const handleCancelTicket = async (ticket: MyEventTicket) => {
+    const ok = window.confirm(`Bạn có chắc muốn hủy đăng ký sự kiện "${ticket.ten}"?`);
+    if (!ok) return;
+    setCancelingId(ticket.ma_hoat_dong);
+    setTicketMsg("");
+    setTicketErr("");
+    try {
+      const res = await api.post<{ message: string }>(`/events/${ticket.ma_hoat_dong}/cancel`);
+      setTicketMsg(res.data.message);
+      await load();
+    } catch (e: unknown) {
+      setTicketErr(getErrorMessage(e, "Không thể hủy đăng ký sự kiện."));
+    } finally {
+      setCancelingId(null);
+    }
+  };
+
+  const handleDownloadPdf = (ticket: MyEventTicket) => {
+    const qrEl = document.getElementById(`ticket-qr-${ticket.ma_dang_ky}`);
+    const qrSvg = qrEl ? qrEl.innerHTML : "";
+    const w = window.open("", "_blank", "width=720,height=640");
+    if (!w) return;
+    w.document.write(`<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Vé tham gia - ${ticket.ten}</title>
+  <style>
+    body { font-family: "Segoe UI", sans-serif; padding: 32px; color: #111827; }
+    .card { border: 2px solid #A61D21; border-radius: 16px; padding: 28px; max-width: 560px; margin: 0 auto; }
+    .hdr { color: #A61D21; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+    h1 { font-size: 20px; margin: 6px 0 14px; text-transform: uppercase; }
+    .meta { font-size: 14px; line-height: 1.7; margin-bottom: 18px; }
+    .qr-box { background: #FAD7D7; padding: 18px; border-radius: 12px; text-align: center; }
+    .qr-inner { background: #fff; display: inline-block; padding: 12px; border-radius: 8px; }
+    .code { font-family: monospace; font-size: 12px; font-weight: 700; color: #8A1619; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="hdr">Học viện Công nghệ Bưu chính Viễn thông • Vé tham gia sự kiện</div>
+    <h1>${ticket.ten}</h1>
+    <div class="meta">
+      <div><strong>Đơn vị tổ chức:</strong> ${ticket.ten_don_vi}</div>
+      <div><strong>Sinh viên:</strong> ${me?.ho_ten || ""} (${me?.mssv || ""})</div>
+      <div><strong>Thời gian:</strong> ${new Date(ticket.thoi_gian_bat_dau).toLocaleString("vi-VN")}</div>
+      <div><strong>Địa điểm:</strong> ${ticket.dia_diem || "Đang cập nhật"}</div>
+    </div>
+    <div class="qr-box">
+      <div style="font-weight:700;margin-bottom:8px;">Mã QR tham gia</div>
+      <div class="qr-inner">${qrSvg}</div>
+      <div class="code">${ticket.ma_qr || ""}</div>
+    </div>
+  </div>
+  <script>window.onload = function() { window.print(); };</script>
+</body>
+</html>`);
+    w.document.close();
+  };
+
   const load = async () => {
-    const [meRes, rrRes] = await Promise.all([
+    const [meRes, rrRes, evRes] = await Promise.all([
       api.get<StudentMe>("/students/me"),
       api.get<ReviewRequest[]>("/students/me/review-requests"),
+      api.get<MyEventTicket[]>("/students/me/events"),
     ]);
     setMe(meRes.data);
     setForm({
@@ -53,6 +122,7 @@ export default function ProfilePage() {
       dia_chi: meRes.data.dia_chi || "",
     });
     setRequests(rrRes.data);
+    setMyEvents(evRes.data);
   };
 
   useEffect(() => {
@@ -478,15 +548,177 @@ export default function ProfilePage() {
                 </div>
               )}
 
-              {/* Mục 3: Sự kiện của tôi (PDF trang 18) */}
+              {/* Mục 3: Sự kiện của tôi (PDF trang 18 — Thẻ vé QR 4 cột giống mẫu thiết kế) */}
               {section === "my-events" && (
-                <div className="space-y-4">
-                  <h1 className="text-2xl font-extrabold text-ptit-red uppercase">SỰ KIỆN CỦA TÔI</h1>
-                  <div className="bg-white border-2 border-ptit-salmon rounded-2xl p-6 shadow-sm">
-                    <p className="text-sm text-gray-700">
-                      Danh sách sự kiện bạn đã đăng ký kèm thẻ <strong>Mã QR điểm danh cá nhân</strong> sẽ được triển khai ở <strong>Ngày 4</strong> theo kế hoạch.
-                    </p>
-                  </div>
+                <div className="space-y-5">
+                  {ticketErr && (
+                    <div className="bg-ptit-pink/60 border border-ptit-salmon text-ptit-red rounded-xl px-4 py-3 text-sm font-medium">
+                      {ticketErr}
+                    </div>
+                  )}
+                  {ticketMsg && (
+                    <div className="bg-green-50 border border-green-300 text-green-800 rounded-xl px-4 py-3 text-sm font-medium">
+                      {ticketMsg}
+                    </div>
+                  )}
+
+                  {myEvents.length === 0 ? (
+                    <div className="bg-white border-2 border-dashed border-ptit-salmon rounded-3xl p-10 text-center text-sm text-gray-600">
+                      Bạn chưa đăng ký sự kiện nào. Hãy vào mục{" "}
+                      <Link to="/events" className="text-ptit-red font-bold hover:underline">
+                        Sự Kiện
+                      </Link>{" "}
+                      để đăng ký tham gia!
+                    </div>
+                  ) : (
+                    <div className="space-y-5">
+                      {myEvents.map((ticket) => {
+                        const coverSrc = resolveMediaUrl(ticket.anh_bia_url);
+                        const isStarted = Date.now() >= new Date(ticket.thoi_gian_bat_dau).getTime();
+                        const canCancel = !ticket.da_diem_danh && !isStarted;
+
+                        return (
+                          <div
+                            key={ticket.ma_dang_ky}
+                            className="bg-white border-2 border-ptit-salmon rounded-[24px] px-5 py-4 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center gap-5"
+                          >
+                            {/* Cột 1: Ảnh bìa sự kiện */}
+                            <Link
+                              to={`/events/${ticket.ma_hoat_dong}`}
+                              className="w-full lg:w-44 h-28 rounded-lg overflow-hidden shrink-0 bg-gradient-to-br from-ptit-pink via-white to-ptit-gray border border-gray-200 flex flex-col items-center justify-center text-center p-2.5"
+                            >
+                              {coverSrc ? (
+                                <img src={coverSrc} alt={ticket.ten} className="w-full h-full object-cover" />
+                              ) : (
+                                <>
+                                  <span className="text-[10px] font-bold uppercase text-ptit-red">
+                                    {ticket.ten_don_vi}
+                                  </span>
+                                  <span className="text-xs font-extrabold text-gray-900 uppercase mt-1 line-clamp-2">
+                                    {ticket.ten}
+                                  </span>
+                                </>
+                              )}
+                            </Link>
+
+                            {/* Cột 2: Tên sự kiện, CLB, Thời gian, Địa điểm */}
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <Link
+                                to={`/events/${ticket.ma_hoat_dong}`}
+                                className="text-[15px] sm:text-[16px] font-extrabold text-gray-900 uppercase hover:text-ptit-red transition block leading-snug"
+                              >
+                                {ticket.ten}
+                              </Link>
+                              <div className="text-xs sm:text-sm font-medium text-[#1D5B9B]">
+                                {ticket.ten_don_vi}
+                              </div>
+
+                              <div className="pt-2 space-y-0.5 text-xs sm:text-sm text-[#1D5B9B]">
+                                <div>
+                                  Thời Gian: {new Date(ticket.thoi_gian_bat_dau).toLocaleString("vi-VN")}
+                                </div>
+                                <div>Địa Điểm: {ticket.dia_diem || "Đang cập nhật"}</div>
+                              </div>
+
+                              {ticket.da_diem_danh && (
+                                <div className="pt-1">
+                                  <span className="inline-block bg-[#A3F06D] text-gray-900 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full">
+                                    ✓ Đã điểm danh
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Cột 3: Khối hồng "Mã QR tham gia" */}
+                            {ticket.ma_qr && (
+                              <button
+                                type="button"
+                                onClick={() => setZoomTicket(ticket)}
+                                title="Nhấn để phóng to mã QR"
+                                className="bg-ptit-pink px-5 py-3 flex flex-col items-center justify-center text-center shrink-0 min-w-[152px] hover:brightness-95 transition"
+                              >
+                                <span className="text-xs font-semibold text-gray-900 mb-2">
+                                  Mã QR tham gia
+                                </span>
+                                <div
+                                  id={`ticket-qr-${ticket.ma_dang_ky}`}
+                                  className="bg-white p-1.5 rounded-sm shadow-2xs"
+                                >
+                                  <QRCodeSVG value={ticket.ma_qr} size={86} level="M" />
+                                </div>
+                              </button>
+                            )}
+
+                            {/* Cột 4: 3 nút dọc Chi tiết / Tải xuống PDF / Hủy đăng kí */}
+                            <div className="flex flex-row lg:flex-col gap-2.5 lg:w-[150px] shrink-0">
+                              <Link
+                                to={`/events/${ticket.ma_hoat_dong}`}
+                                className="flex-1 lg:flex-none border border-[#3B4A8B] text-gray-900 hover:bg-blue-50 text-xs sm:text-sm font-semibold py-1.5 px-3 text-center transition"
+                              >
+                                Chi tiết
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadPdf(ticket)}
+                                className="flex-1 lg:flex-none border border-[#43A047] text-[#2E7D32] hover:bg-green-50 text-xs sm:text-sm font-semibold py-1.5 px-3 text-center transition"
+                              >
+                                Tải xuống PDF
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canCancel || cancelingId === ticket.ma_hoat_dong}
+                                onClick={() => handleCancelTicket(ticket)}
+                                title={
+                                  ticket.da_diem_danh
+                                    ? "Đã điểm danh, không thể hủy"
+                                    : isStarted
+                                    ? "Sự kiện đã bắt đầu, không thể hủy"
+                                    : "Hủy đăng ký sự kiện"
+                                }
+                                className="flex-1 lg:flex-none border border-[#D32F2F] text-[#C62828] hover:bg-red-50 text-xs sm:text-sm font-semibold py-1.5 px-3 text-center transition disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                {cancelingId === ticket.ma_hoat_dong ? "Đang hủy..." : "Hủy đăng kí"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Modal phóng to mã QR khi nhấn vào khối Mã QR tham gia */}
+                  {zoomTicket && zoomTicket.ma_qr && (
+                    <div
+                      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+                      onClick={() => setZoomTicket(null)}
+                    >
+                      <div
+                        className="bg-white rounded-3xl p-7 max-w-sm w-full text-center space-y-4 shadow-2xl border-4 border-ptit-red"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="text-xs font-bold uppercase text-ptit-red">{zoomTicket.ten_don_vi}</div>
+                        <h3 className="text-lg font-extrabold text-gray-900 leading-snug">{zoomTicket.ten}</h3>
+                        <div className="bg-ptit-pink/50 p-5 rounded-2xl inline-block">
+                          <div className="bg-white p-3 rounded-xl">
+                            <QRCodeSVG value={zoomTicket.ma_qr} size={220} level="H" />
+                          </div>
+                        </div>
+                        <div className="text-sm font-bold text-gray-900">
+                          {me.ho_ten} — {me.mssv}
+                        </div>
+                        <div className="font-mono text-xs bg-ptit-gray rounded-lg px-3 py-2 text-ptit-red font-bold break-all select-all">
+                          {zoomTicket.ma_qr}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setZoomTicket(null)}
+                          className="w-full bg-ptit-red hover:bg-ptit-redDark text-white font-bold py-2.5 rounded-full text-sm transition"
+                        >
+                          Đóng
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
