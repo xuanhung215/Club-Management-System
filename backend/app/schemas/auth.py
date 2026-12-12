@@ -46,5 +46,11 @@ class ForgotPasswordRequest(BaseModel):
     identifier: str
 
 
+class ResetPasswordRequest(BaseModel):
+    identifier: str
+    otp: str
+    new_password: str
+
+
 class MessageResponse(BaseModel):
     message: str

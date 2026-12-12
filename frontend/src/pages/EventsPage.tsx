@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, resolveMediaUrl } from "../api";
+import EventBannerCarousel from "../components/EventBannerCarousel";
 import type { EventItem } from "../types";
 
 const FILTERS = [
@@ -11,33 +12,6 @@ const FILTERS = [
 ] as const;
 
 type FilterKey = (typeof FILTERS)[number]["key"];
-
-const FALLBACK_BANNERS = [
-  {
-    id: -1,
-    subtitle: "HỘI TRẠI TÌNH NGUYỆN 2026",
-    title: "ƯƠM NẮNG ƯƠM MƠ",
-    caption: "Hành trình kết nối trái tim sinh viên PTIT HCM",
-    bgClass: "from-sky-400 via-sky-300 to-amber-200",
-    titleClass: "text-amber-500 drop-shadow-[0_2px_2px_rgba(255,255,255,0.9)]",
-  },
-  {
-    id: -2,
-    subtitle: "PTIT HCM • SỰ KIỆN NỔI BẬT",
-    title: "COMING SOON",
-    caption: "Are you ready for what's next?",
-    bgClass: "from-neutral-900 via-stone-800 to-amber-900/90",
-    titleClass: "text-white tracking-wider",
-  },
-  {
-    id: -3,
-    subtitle: "TUYỂN THÀNH VIÊN GEN 21",
-    title: "THE NEXT MATCH",
-    caption: "Khám phá các sự kiện hấp dẫn tại PTIT HCM",
-    bgClass: "from-pink-400 via-rose-400 to-emerald-300",
-    titleClass: "text-white italic",
-  },
-];
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -72,7 +46,6 @@ export default function EventsPage() {
   const [events, setEvents] = useState<EventItem[]>([]);
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [loading, setLoading] = useState(true);
-  const [activeIdx, setActiveIdx] = useState(1);
 
   const load = useCallback((activeFilter: FilterKey) => {
     setLoading(true);
@@ -86,93 +59,10 @@ export default function EventsPage() {
     load(filter);
   }, [filter, load]);
 
-  const total = FALLBACK_BANNERS.length;
-  const prevIdx = (activeIdx - 1 + total) % total;
-  const nextIdx = (activeIdx + 1) % total;
-
   return (
     <div className="space-y-6 pb-10">
-      {/* 3-Panel Center-Focused Banner Carousel giống mẫu thiết kế trang 3 */}
-      <section className="relative w-full px-3 sm:px-6 pt-1">
-        <div className="relative flex items-center justify-center">
-          <button
-            type="button"
-            onClick={() => setActiveIdx((i) => (i - 1 + total) % total)}
-            aria-label="Banner trước"
-            className="absolute left-0 z-20 w-8 h-8 rounded-full bg-white/95 border border-gray-500 text-gray-800 flex items-center justify-center shadow hover:bg-ptit-pink/40 transition"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveIdx((i) => (i - 1 + total) % total)}
-            className={`hidden md:flex flex-col items-center justify-center text-center w-[32%] h-[160px] lg:h-[185px] rounded-xl bg-gradient-to-r ${FALLBACK_BANNERS[prevIdx].bgClass} p-5 shadow-sm hover:opacity-95 transition -mr-4 z-0`}
-          >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-              {FALLBACK_BANNERS[prevIdx].subtitle}
-            </span>
-            <span className={`text-xl lg:text-2xl font-black mt-1 leading-tight ${FALLBACK_BANNERS[prevIdx].titleClass}`}>
-              {FALLBACK_BANNERS[prevIdx].title}
-            </span>
-          </button>
-
-          <div
-            className={`relative z-10 w-full md:w-[42%] h-[188px] lg:h-[220px] rounded-xl bg-gradient-to-br ${FALLBACK_BANNERS[activeIdx].bgClass} p-6 flex flex-col items-center justify-center text-center shadow-xl overflow-hidden`}
-          >
-            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-white/85">
-              {FALLBACK_BANNERS[activeIdx].subtitle}
-            </span>
-            <h2
-              className={`text-3xl sm:text-4xl lg:text-5xl font-black mt-1.5 leading-none ${FALLBACK_BANNERS[activeIdx].titleClass}`}
-            >
-              {FALLBACK_BANNERS[activeIdx].title}
-            </h2>
-            <p className="text-xs sm:text-sm text-white/85 mt-2 max-w-[320px]">
-              {FALLBACK_BANNERS[activeIdx].caption}
-            </p>
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5">
-              {FALLBACK_BANNERS.map((b, i) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  aria-label={`Slide ${i + 1}`}
-                  onClick={() => setActiveIdx(i)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    activeIdx === i ? "w-7 bg-blue-500" : "w-1.5 bg-white/80 hover:bg-white"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setActiveIdx((i) => (i + 1) % total)}
-            className={`hidden md:flex flex-col items-center justify-center text-center w-[32%] h-[160px] lg:h-[185px] rounded-xl bg-gradient-to-r ${FALLBACK_BANNERS[nextIdx].bgClass} p-5 shadow-sm hover:opacity-95 transition -ml-4 z-0`}
-          >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-              {FALLBACK_BANNERS[nextIdx].subtitle}
-            </span>
-            <span className={`text-xl lg:text-2xl font-black mt-1 leading-tight ${FALLBACK_BANNERS[nextIdx].titleClass}`}>
-              {FALLBACK_BANNERS[nextIdx].title}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveIdx((i) => (i + 1) % total)}
-            aria-label="Banner tiếp theo"
-            className="absolute right-0 z-20 w-8 h-8 rounded-full bg-white/95 border border-gray-500 text-gray-800 flex items-center justify-center shadow hover:bg-ptit-pink/40 transition"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-        </div>
-      </section>
+      {/* Banner Carousel động lấy từ các sự kiện đã đăng tải */}
+      <EventBannerCarousel />
 
       {/* Hàng tiêu đề SỰ KIỆN NỔI BẬT + 4 nút lọc bên phải giống mẫu */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">

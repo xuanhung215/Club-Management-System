@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import uuid
 
@@ -10,12 +10,15 @@ from app.core.database import get_db
 from app.core.deps import get_user_context, require_roles
 from app.models.models import (
     AuditLog,
+    CauLacBo,
+    ChiDoan,
     ChiTietDiemRenLuyen,
     DangKy,
     DiemDanh,
     DiemRenLuyen,
     HoatDong,
     KyRenLuyen,
+    MinhChung,
     PhienQR,
     SinhVien,
     TaiKhoan,
@@ -23,6 +26,7 @@ from app.models.models import (
     TieuChiRenLuyen,
 )
 from app.routers.events import effective_event_status
+from app.utils.certificate import generate_certificate_svg
 
 router = APIRouter(tags=["attendance"])
 
@@ -61,6 +65,12 @@ class OpenSessionRequest(BaseModel):
 class ScanQRRequest(BaseModel):
     ma_qr: str = Field(..., min_length=3)
     ma_hoat_dong: int | None = None
+
+
+class ManualAttendanceRequest(BaseModel):
+    ma_hoat_dong: int
+    ma_dang_ky: int
+    ly_do: str = Field(..., min_length=2, max_length=255)
 
 
 def _compute_rank(total: Decimal) -> str:
@@ -300,6 +310,80 @@ def scan_qr_attendance(
     }
 
 
+@router.post("/api/attendance/manual")
+def manual_attendance(
+    payload: ManualAttendanceRequest,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB", "BCH_LCD", "ADMIN_DOAN")),
+    db: Session = Depends(get_db),
+):
+    ev = db.query(HoatDong).filter(HoatDong.ma_hoat_dong == payload.ma_hoat_dong).first()
+    if not ev:
+        raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
+
+    ctx = get_user_context(db, user)
+    _check_organizer_attendance_permission(ev, ctx)
+
+    if ev.trang_thai == "DA_CHOT":
+        raise HTTPException(status_code=400, detail="Sự kiện đã chốt danh sách, không thể điểm danh thêm")
+
+    reg = (
+        db.query(DangKy)
+        .filter(
+            DangKy.ma_dang_ky == payload.ma_dang_ky,
+            DangKy.ma_hoat_dong == ev.ma_hoat_dong,
+            DangKy.trang_thai == "DA_DANG_KY",
+        )
+        .first()
+    )
+    if not reg:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lượt đăng ký hợp lệ của sinh viên")
+
+    if db.query(DiemDanh).filter(DiemDanh.ma_dang_ky == reg.ma_dang_ky).first():
+        raise HTTPException(status_code=409, detail="Sinh viên này đã được điểm danh trước đó rồi")
+
+    # Dùng phiên QR hiện có hoặc tự tạo phiên điểm danh thủ công
+    session = (
+        db.query(PhienQR)
+        .filter(PhienQR.ma_hoat_dong == ev.ma_hoat_dong)
+        .order_by(PhienQR.ma_phien_qr.desc())
+        .first()
+    )
+    if not session:
+        session = PhienQR(
+            ma_hoat_dong=ev.ma_hoat_dong,
+            ma_xac_thuc_qr=f"MAN-EV{ev.ma_hoat_dong}-{uuid.uuid4().hex[:10].upper()}",
+            thoi_diem_het_han=datetime.now() + timedelta(hours=2),
+            trang_thai="DA_DONG",
+        )
+        db.add(session)
+        db.flush()
+
+    dd = DiemDanh(
+        ma_dang_ky=reg.ma_dang_ky,
+        ma_phien_qr=session.ma_phien_qr,
+        phuong_thuc="THU_CONG",
+        trang_thai="HOP_LE",
+    )
+    db.add(dd)
+    sv = db.query(SinhVien).filter(SinhVien.ma_sinh_vien == reg.ma_sinh_vien).first()
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="DIEM_DANH_THU_CONG",
+            doi_tuong="hoat_dong",
+            ma_doi_tuong=str(ev.ma_hoat_dong),
+            chi_tiet=f"Điểm danh thủ công SV {sv.mssv if sv else reg.ma_sinh_vien} — Lý do: {payload.ly_do.strip()}",
+        )
+    )
+    db.commit()
+    db.refresh(dd)
+    return {
+        "message": f"Đã điểm danh thủ công: {sv.ho_ten} ({sv.mssv})" if sv else "Đã điểm danh thủ công",
+        "ma_luot_diem_danh": dd.ma_luot_diem_danh,
+        "thoi_diem_diem_danh": dd.thoi_diem_diem_danh,
+    }
+
+
 @router.post("/api/events/{event_id}/finalize")
 def finalize_event_attendance(
     event_id: int,
@@ -353,9 +437,64 @@ def finalize_event_attendance(
         .all()
     )
 
+    # Xác định tên đơn vị tổ chức để cấp Giấy chứng nhận điện tử
+    ten_don_vi = "Đoàn Học viện PTIT HCM"
+    if ev.ma_clb:
+        clb_obj = db.query(CauLacBo).filter(CauLacBo.ma_clb == ev.ma_clb).first()
+        if clb_obj:
+            ten_don_vi = clb_obj.ten
+    elif ev.ma_chi_doan:
+        cd_obj = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == ev.ma_chi_doan).first()
+        if cd_obj:
+            ten_don_vi = cd_obj.ten
+
+    event_date_str = ev.thoi_gian_bat_dau.strftime("%d/%m/%Y") if ev.thoi_gian_bat_dau else date.today().strftime("%d/%m/%Y")
+
     credited_count = 0
-    if ma_ky and ma_tc and points > Decimal("0"):
-        for _reg, sv in checked_rows:
+    cert_count = 0
+    for _reg, sv in checked_rows:
+        # 3a) Tự động cấp Giấy chứng nhận điện tử (MinhChung DA_DUYET)
+        existing_cert = (
+            db.query(MinhChung)
+            .filter(
+                MinhChung.ma_sinh_vien == sv.ma_sinh_vien,
+                MinhChung.ma_hoat_dong == ev.ma_hoat_dong,
+                MinhChung.trang_thai == "DA_DUYET",
+            )
+            .first()
+        )
+        if not existing_cert:
+            cert_url, cert_filename, cert_code = generate_certificate_svg(
+                event_id=ev.ma_hoat_dong,
+                student_id=sv.ma_sinh_vien,
+                student_name=sv.ho_ten,
+                mssv=sv.mssv,
+                event_name=ev.ten,
+                unit_name=ten_don_vi,
+                event_date=event_date_str,
+                location=ev.dia_diem or "PTIT Cơ sở tại TP.HCM",
+                points=float(points),
+            )
+            db.add(
+                MinhChung(
+                    ma_sinh_vien=sv.ma_sinh_vien,
+                    ma_hoat_dong=ev.ma_hoat_dong,
+                    ma_ky_ren_luyen=ma_ky,
+                    ma_tieu_chi=ma_tc,
+                    duong_dan_tap_tin=cert_url,
+                    ten_tap_tin=cert_filename,
+                    mo_ta=f"Giấy chứng nhận điện tử: {ev.ten} (Mã xác thực: {cert_code})",
+                    ngay_cap=date.today(),
+                    don_vi_cap=ten_don_vi,
+                    trang_thai="DA_DUYET",
+                    ma_nguoi_xac_nhan=user.ma_tai_khoan,
+                    thoi_diem_xu_ly=datetime.now(),
+                )
+            )
+            cert_count += 1
+
+        # 3b) Tự động cộng điểm rèn luyện (nếu có kỳ, tiêu chí & điểm > 0)
+        if ma_ky and ma_tc and points > Decimal("0"):
             drl = (
                 db.query(DiemRenLuyen)
                 .filter(
@@ -417,8 +556,8 @@ def finalize_event_attendance(
                 db.add(
                     ThongBao(
                         ma_nguoi_nhan=sv.ma_tai_khoan,
-                        tieu_de=f"Đã cộng +{float(points):g} ĐRL từ sự kiện '{ev.ten}'",
-                        noi_dung=f"Sự kiện '{ev.ten}' đã chốt danh sách tham gia. Tổng điểm rèn luyện hiện tại: {float(total):g} ({drl.xep_loai}).",
+                        tieu_de=f"Đã cấp GCN & cộng +{float(points):g} ĐRL từ sự kiện '{ev.ten}'",
+                        noi_dung=f"Sự kiện '{ev.ten}' đã chốt danh sách tham gia. Giấy chứng nhận điện tử đã được lưu tại mục Minh chứng. Tổng ĐRL hiện tại: {float(total):g} ({drl.xep_loai}).",
                         loai="DIEM_REN_LUYEN",
                     )
                 )
@@ -429,16 +568,17 @@ def finalize_event_attendance(
             hanh_dong="CHOT_SU_KIEN",
             doi_tuong="hoat_dong",
             ma_doi_tuong=str(event_id),
-            chi_tiet=f"Chốt sự kiện '{ev.ten}': {len(checked_rows)} SV điểm danh, cộng +{float(points):g} ĐRL cho {credited_count} SV",
+            chi_tiet=f"Chốt sự kiện '{ev.ten}': {len(checked_rows)} SV điểm danh, cấp {cert_count} GCN điện tử, cộng +{float(points):g} ĐRL cho {credited_count} SV",
         )
     )
     db.commit()
 
     return {
-        "message": f"Đã chốt danh sách tham gia ({len(checked_rows)} sinh viên điểm danh) và tự động cộng +{float(points):g} ĐRL cho {credited_count} sinh viên.",
+        "message": f"Đã chốt danh sách ({len(checked_rows)} SV điểm danh), cấp {cert_count} Giấy chứng nhận điện tử và tự động cộng +{float(points):g} ĐRL cho {credited_count} sinh viên.",
         "ma_hoat_dong": ev.ma_hoat_dong,
         "trang_thai": ev.trang_thai,
         "so_luong_diem_danh": len(checked_rows),
+        "so_luong_gcn": cert_count,
         "so_luong_cong_diem": credited_count,
         "diem_quy_doi": float(points),
     }

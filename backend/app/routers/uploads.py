@@ -9,8 +9,8 @@ from app.models.models import TaiKhoan
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
 
 UPLOAD_ROOT = Path(__file__).resolve().parents[2] / "uploads"
-ALLOWED_FOLDERS = {"events", "clubs", "speakers", "general"}
-ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".webp"}
+ALLOWED_FOLDERS = {"events", "clubs", "speakers", "posts", "review_requests", "general"}
+ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 MAX_SIZE_BYTES = 5 * 1024 * 1024  # 5MB
 
 
@@ -26,7 +26,7 @@ async def upload_image(
     if ext not in ALLOWED_EXTS:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Chỉ chấp nhận ảnh định dạng JPG, PNG hoặc WEBP",
+            detail="Chỉ chấp nhận tệp định dạng JPG, PNG, WEBP hoặc PDF",
         )
 
     content = await file.read()

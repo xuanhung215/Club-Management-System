@@ -65,6 +65,7 @@ export interface StudentMe {
 export interface ReviewRequest {
   ma_yeu_cau: number;
   noi_dung?: string | null;
+  duong_dan_minh_chung?: string | null;
   trang_thai: string;
   thoi_diem_gui: string;
 }

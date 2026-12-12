@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { api } from "../api";
+import { api, downloadFile } from "../api";
 import { useAuth } from "../auth";
 import type { ClubApplicationAdmin, ClubMemberAdmin, ClubMembersResponse } from "../types";
 import { formatStatus, getErrorMessage } from "../utils/labels";
 
 export default function AdminMembersPage() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [data, setData] = useState<ClubMembersResponse | null>(null);
   const [tab, setTab] = useState<"members" | "applications">("members");
   const [loading, setLoading] = useState(true);
@@ -37,11 +35,10 @@ export default function AdminMembersPage() {
         ma_thanh_vien_clb: transferTarget.ma_thanh_vien_clb,
         chuc_vu_cu: "Cựu Chủ nhiệm",
       });
-      window.alert(res.data.message);
-      logout();
-      navigate("/login");
+      setMsg(res.data.message);
+      setTransferTarget(null);
     } catch (e: unknown) {
-      setErr(getErrorMessage(e, "Chuyển giao Ban Chủ nhiệm thất bại."));
+      setErr(getErrorMessage(e, "Gửi đề nghị bàn giao Ban Chủ nhiệm thất bại."));
       setTransferTarget(null);
     } finally {
       setBusy(false);
@@ -146,30 +143,44 @@ export default function AdminMembersPage() {
         </p>
       </div>
 
-      {/* Tabs */}
-      <div className="bg-ptit-red rounded-xl p-2 flex items-center gap-3 w-fit">
+      {/* Tabs + Xuất Excel */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-ptit-red rounded-xl p-2 flex items-center gap-3 w-fit">
+          <button
+            type="button"
+            onClick={() => setTab("members")}
+            className={`px-5 py-1.5 rounded-lg text-sm font-bold transition ${
+              tab === "members" ? "bg-white text-gray-900" : "text-white/95 hover:text-white"
+            }`}
+          >
+            Thành viên chính thức ({data.members.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("applications")}
+            className={`px-5 py-1.5 rounded-lg text-sm font-bold transition flex items-center gap-2 ${
+              tab === "applications" ? "bg-white text-gray-900" : "text-white/95 hover:text-white"
+            }`}
+          >
+            <span>Đơn xin gia nhập</span>
+            {pendingApps.length > 0 && (
+              <span className="bg-[#FDE047] text-gray-900 text-xs font-extrabold px-2 py-0.5 rounded-full">
+                {pendingApps.length} chờ duyệt
+              </span>
+            )}
+          </button>
+        </div>
+
         <button
           type="button"
-          onClick={() => setTab("members")}
-          className={`px-5 py-1.5 rounded-lg text-sm font-bold transition ${
-            tab === "members" ? "bg-white text-gray-900" : "text-white/95 hover:text-white"
-          }`}
+          onClick={() => {
+            void downloadFile("/exports/club-members", "thanh_vien_clb.csv").catch((e) =>
+              setErr(getErrorMessage(e, "Xuất danh sách thành viên thất bại."))
+            );
+          }}
+          className="border-2 border-green-700 text-green-800 hover:bg-green-50 text-xs sm:text-sm font-bold px-4 py-2 rounded-full transition"
         >
-          Thành viên chính thức ({data.members.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("applications")}
-          className={`px-5 py-1.5 rounded-lg text-sm font-bold transition flex items-center gap-2 ${
-            tab === "applications" ? "bg-white text-gray-900" : "text-white/95 hover:text-white"
-          }`}
-        >
-          <span>Đơn xin gia nhập</span>
-          {pendingApps.length > 0 && (
-            <span className="bg-[#FDE047] text-gray-900 text-xs font-extrabold px-2 py-0.5 rounded-full">
-              {pendingApps.length} chờ duyệt
-            </span>
-          )}
+          ⬇ Xuất Excel (CSV)
         </button>
       </div>
 
@@ -374,18 +385,18 @@ export default function AdminMembersPage() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
             <h2 className="text-lg font-extrabold text-ptit-red uppercase">
-              Xác nhận chuyển giao Ban Chủ nhiệm
+              Đề nghị bàn giao Chủ nhiệm CLB
             </h2>
             <p className="text-sm text-gray-700 leading-relaxed">
-              Bạn chuẩn bị bàn giao quyền <strong>Chủ nhiệm {data.ten_clb}</strong> cho thành viên{" "}
+              Bạn sẽ gửi đề nghị bàn giao chức vụ <strong>Chủ nhiệm {data.ten_clb}</strong> cho thành viên{" "}
               <strong>
                 {transferTarget.ho_ten} ({transferTarget.mssv})
-              </strong>
-              .
+              </strong>{" "}
+              tới <strong>BCH Đoàn Học viện</strong> xét duyệt (theo Sơ đồ 2.4.1).
             </p>
             <div className="bg-ptit-pink/50 border border-ptit-salmon rounded-xl p-3 text-xs text-ptit-redDark space-y-1">
-              <div>• Tài khoản mới sẽ được nâng lên vai trò <strong>Ban Chủ Nhiệm CLB</strong>.</div>
-              <div>• Quyền quản trị CLB của bạn sẽ được thu hồi về vai trò <strong>Sinh viên</strong> và tự động đăng xuất.</div>
+              <div>• Sau khi BCH Đoàn Học viện phê duyệt, tài khoản mới sẽ được nâng lên <strong>Ban Chủ Nhiệm CLB</strong>.</div>
+              <div>• Quyền quản trị CLB của bạn sẽ được tự động thu hồi về vai trò <strong>Sinh viên</strong>.</div>
             </div>
             <div className="flex justify-end gap-2.5 pt-2">
               <button
@@ -401,7 +412,7 @@ export default function AdminMembersPage() {
                 onClick={submitTransfer}
                 className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-sm font-bold disabled:opacity-60"
               >
-                {busy ? "Đang chuyển giao..." : "Xác nhận chuyển giao"}
+                {busy ? "Đang gửi..." : "Gửi đề nghị lên Đoàn"}
               </button>
             </div>
           </div>

@@ -7,6 +7,7 @@ from app.core.database import get_db
 from app.core.deps import get_user_context, require_roles
 from app.models.models import (
     AuditLog,
+    BaiDangCLB,
     BanChuyenMon,
     CauLacBo,
     DonGiaNhapCLB,
@@ -16,6 +17,7 @@ from app.models.models import (
     ThanhVienCLB,
     ThongBao,
     VaiTro,
+    YeuCauChucVu,
 )
 from app.routers.events import effective_event_status
 from app.schemas.club import (
@@ -24,6 +26,8 @@ from app.schemas.club import (
     ClubEventOut,
     ClubListItem,
     ClubMemberOut,
+    ClubPostCreate,
+    ClubPostUpdate,
     ClubUpdate,
     DepartmentCreate,
     DepartmentUpdate,
@@ -526,67 +530,168 @@ def transfer_club_leadership(
     if not target_acc or target_acc.trang_thai != "HOAT_DONG":
         raise HTTPException(status_code=400, detail="Tài khoản người nhận chuyển giao đang bị khóa hoặc không tồn tại")
 
-    bcn_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "BCN_CLB").first()
-    sv_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "SINH_VIEN").first()
-    if not bcn_role or not sv_role:
-        raise HTTPException(status_code=500, detail="Thiếu cấu hình vai trò hệ thống")
-
-    # 1) Nâng quyền người mới lên BCN_CLB & chức vụ Chủ nhiệm CLB
-    target_acc.ma_vai_tro = bcn_role.ma_vai_tro
-    target_tv.chuc_vu = "Chủ nhiệm CLB"
-
-    # 2) Cập nhật chức vụ người cũ và thu hồi quyền BCN_CLB về SINH_VIEN (nếu không quản lý CLB khác)
-    cur_sv = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == user.ma_tai_khoan).first()
-    if cur_sv:
-        cur_tv = (
-            db.query(ThanhVienCLB)
-            .filter(ThanhVienCLB.ma_sinh_vien == cur_sv.ma_sinh_vien, ThanhVienCLB.ma_clb == clb.ma_clb)
-            .first()
+    dup = (
+        db.query(YeuCauChucVu)
+        .filter(
+            YeuCauChucVu.loai_don_vi == "CLB",
+            YeuCauChucVu.ma_clb == clb.ma_clb,
+            YeuCauChucVu.trang_thai == "CHO_DUYET",
         )
-        if cur_tv:
-            cur_tv.chuc_vu = (payload.chuc_vu_cu or "Cựu Chủ nhiệm").strip()
-        other_club = (
-            db.query(ThanhVienCLB)
-            .filter(
-                ThanhVienCLB.ma_sinh_vien == cur_sv.ma_sinh_vien,
-                ThanhVienCLB.ma_clb != clb.ma_clb,
-                ThanhVienCLB.trang_thai == "DANG_HOAT_DONG",
+        .first()
+    )
+    if dup:
+        raise HTTPException(
+            status_code=409,
+            detail="CLB đã có một đề nghị bàn giao Chủ nhiệm đang chờ BCH Đoàn Học viện phê duyệt",
+        )
+
+    req = YeuCauChucVu(
+        loai_don_vi="CLB",
+        ma_clb=clb.ma_clb,
+        ma_tai_khoan_gui=user.ma_tai_khoan,
+        ma_tai_khoan_nhan=target_acc.ma_tai_khoan,
+        chuc_vu_de_nghi="Chủ nhiệm CLB",
+        ly_do=f"Đề nghị bàn giao Chủ nhiệm {clb.ten} cho {target_sv.ho_ten} ({target_sv.mssv})",
+        trang_thai="CHO_DUYET",
+    )
+    db.add(req)
+    db.flush()
+
+    doan_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "ADMIN_DOAN").first()
+    if doan_role:
+        for adm in db.query(TaiKhoan).filter(TaiKhoan.ma_vai_tro == doan_role.ma_vai_tro, TaiKhoan.trang_thai == "HOAT_DONG").all():
+            db.add(
+                ThongBao(
+                    ma_nguoi_nhan=adm.ma_tai_khoan,
+                    tieu_de=f"Đề nghị bàn giao Chủ nhiệm {clb.ten}",
+                    noi_dung=f"BCN {clb.ten} đề nghị bàn giao chức vụ Chủ nhiệm cho {target_sv.ho_ten} ({target_sv.mssv}). Vui lòng xét duyệt tại mục Quản trị Hệ thống.",
+                    loai="CLB",
+                )
             )
-            .first()
-        )
-        if not other_club:
-            user.ma_vai_tro = sv_role.ma_vai_tro
-
-    # 3) Thông báo & Nhật ký kiểm toán
-    db.add(
-        ThongBao(
-            ma_nguoi_nhan=target_acc.ma_tai_khoan,
-            tieu_de=f"Bạn đã được chuyển giao chức vụ Chủ nhiệm {clb.ten}",
-            noi_dung="Tài khoản của bạn đã được nâng lên vai trò Ban Chủ Nhiệm CLB. Vui lòng đăng nhập lại bằng vai trò Ban Chủ Nhiệm CLB.",
-            loai="CLB",
-        )
-    )
-    db.add(
-        ThongBao(
-            ma_nguoi_nhan=user.ma_tai_khoan,
-            tieu_de=f"Đã hoàn tất chuyển giao Ban Chủ nhiệm {clb.ten}",
-            noi_dung=f"Quyền quản trị {clb.ten} đã được bàn giao cho {target_sv.ho_ten} ({target_sv.mssv}).",
-            loai="CLB",
-        )
-    )
     db.add(
         AuditLog(
             ma_nguoi_thuc_hien=user.ma_tai_khoan,
-            hanh_dong="CHUYEN_GIAO_BCN",
-            doi_tuong="cau_lac_bo",
-            ma_doi_tuong=str(clb.ma_clb),
-            chi_tiet=f"Chuyển giao chức vụ Chủ nhiệm '{clb.ten}' từ {user.ten_dang_nhap} sang {target_acc.ten_dang_nhap} ({target_sv.mssv})",
+            hanh_dong="DE_NGHI_BAN_GIAO_BCN",
+            doi_tuong="yeu_cau_chuc_vu",
+            ma_doi_tuong=str(req.ma_yeu_cau),
+            chi_tiet=f"Đề nghị bàn giao Chủ nhiệm '{clb.ten}' từ {user.ten_dang_nhap} sang {target_acc.ten_dang_nhap} ({target_sv.mssv}) — chờ BCH Đoàn duyệt",
         )
     )
     db.commit()
     return {
-        "message": f"Đã chuyển giao chức vụ Chủ nhiệm {clb.ten} cho {target_sv.ho_ten} ({target_sv.mssv}) thành công! Hệ thống sẽ đăng xuất để áp dụng quyền mới."
+        "message": f"Đã gửi đề nghị bàn giao Chủ nhiệm {clb.ten} cho {target_sv.ho_ten} ({target_sv.mssv}) tới BCH Đoàn Học viện chờ phê duyệt!",
+        "ma_yeu_cau": req.ma_yeu_cau,
+        "trang_thai": "CHO_DUYET",
     }
+
+
+@router.get("/my/posts")
+def list_my_club_posts(
+    user: TaiKhoan = Depends(require_roles("BCN_CLB")),
+    db: Session = Depends(get_db),
+):
+    clb = _get_bcn_club(db, user)
+    rows = (
+        db.query(BaiDangCLB)
+        .filter(BaiDangCLB.ma_clb == clb.ma_clb)
+        .order_by(BaiDangCLB.thoi_diem_dang.desc())
+        .all()
+    )
+    return [
+        {
+            "ma_bai_dang": p.ma_bai_dang,
+            "tieu_de": p.tieu_de,
+            "noi_dung": p.noi_dung,
+            "anh_bia_url": p.anh_bia_url,
+            "trang_thai": p.trang_thai,
+            "thoi_diem_dang": p.thoi_diem_dang,
+        }
+        for p in rows
+    ]
+
+
+@router.post("/my/posts", status_code=status.HTTP_201_CREATED)
+def create_my_club_post(
+    payload: ClubPostCreate,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB")),
+    db: Session = Depends(get_db),
+):
+    clb = _get_bcn_club(db, user)
+    title = payload.tieu_de.strip()
+    if len(title) < 3:
+        raise HTTPException(status_code=400, detail="Tiêu đề bài đăng phải có ít nhất 3 ký tự")
+    post = BaiDangCLB(
+        ma_clb=clb.ma_clb,
+        ma_nguoi_tao=user.ma_tai_khoan,
+        tieu_de=title,
+        noi_dung=payload.noi_dung.strip() if payload.noi_dung else None,
+        anh_bia_url=payload.anh_bia_url.strip() if payload.anh_bia_url else None,
+        trang_thai="DA_DANG",
+    )
+    db.add(post)
+    db.flush()
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="DANG_BAI_CLB",
+            doi_tuong="bai_dang_clb",
+            ma_doi_tuong=str(post.ma_bai_dang),
+            chi_tiet=f"Đăng bài viết '{post.tieu_de}' cho {clb.ten}",
+        )
+    )
+    db.commit()
+    db.refresh(post)
+    return {
+        "message": "Đã đăng bài viết lên Trang chủ thành công!",
+        "ma_bai_dang": post.ma_bai_dang,
+    }
+
+
+@router.put("/my/posts/{post_id}")
+def update_my_club_post(
+    post_id: int,
+    payload: ClubPostUpdate,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB")),
+    db: Session = Depends(get_db),
+):
+    clb = _get_bcn_club(db, user)
+    post = (
+        db.query(BaiDangCLB)
+        .filter(BaiDangCLB.ma_bai_dang == post_id, BaiDangCLB.ma_clb == clb.ma_clb)
+        .first()
+    )
+    if not post:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài đăng")
+    if payload.tieu_de is not None:
+        title = payload.tieu_de.strip()
+        if len(title) < 3:
+            raise HTTPException(status_code=400, detail="Tiêu đề bài đăng phải có ít nhất 3 ký tự")
+        post.tieu_de = title
+    if payload.noi_dung is not None:
+        post.noi_dung = payload.noi_dung.strip() or None
+    if payload.anh_bia_url is not None:
+        post.anh_bia_url = payload.anh_bia_url.strip() or None
+    db.commit()
+    return {"message": "Đã cập nhật bài đăng."}
+
+
+@router.delete("/my/posts/{post_id}")
+def delete_my_club_post(
+    post_id: int,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB")),
+    db: Session = Depends(get_db),
+):
+    clb = _get_bcn_club(db, user)
+    post = (
+        db.query(BaiDangCLB)
+        .filter(BaiDangCLB.ma_bai_dang == post_id, BaiDangCLB.ma_clb == clb.ma_clb)
+        .first()
+    )
+    if not post:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài đăng")
+    db.delete(post)
+    db.commit()
+    return {"message": "Đã xóa bài đăng."}
 
 
 @router.get("/{club_id}/my-membership")

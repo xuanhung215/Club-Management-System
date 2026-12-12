@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, resolveMediaUrl } from "../api";
+import { api, downloadFile, resolveMediaUrl } from "../api";
 import { useAuth } from "../auth";
 import type {
   ClassScoreSummary,
@@ -33,6 +33,15 @@ export default function AdminTrainingScoresPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [supplementOpen, setSupplementOpen] = useState(false);
   const [supplementReason, setSupplementReason] = useState("");
+
+  // Modal đề nghị bàn giao Bí thư LCĐ (gửi lên BCH Đoàn Học viện duyệt)
+  const [handoverOpen, setHandoverOpen] = useState(false);
+  const [handoverCandidates, setHandoverCandidates] = useState<
+    { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null }[]
+  >([]);
+  const [handoverClassId, setHandoverClassId] = useState("");
+  const [handoverTargetAcc, setHandoverTargetAcc] = useState("");
+  const [handoverReason, setHandoverReason] = useState("");
 
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -227,20 +236,85 @@ export default function AdminTrainingScoresPage() {
   const isLocked = detail?.trang_thai === "DA_CHOT";
   const evidences = detail?.minh_chung || [];
 
+  const openLcdHandover = () => {
+    setHandoverClassId(String(selectedClassId ?? classes[0]?.ma_chi_doan ?? ""));
+    setHandoverTargetAcc("");
+    setHandoverReason("");
+    setHandoverOpen(true);
+    if (handoverCandidates.length === 0) {
+      api
+        .get<{ candidates: { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null }[] }>(
+          "/role-requests/options"
+        )
+        .then((r) => setHandoverCandidates(r.data.candidates.filter((c) => c.ma_tai_khoan !== user?.ma_tai_khoan)))
+        .catch(() => {});
+    }
+  };
+
+  const submitLcdHandover = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!handoverClassId || !handoverTargetAcc || handoverReason.trim().length < 3) {
+      setErr("Vui lòng chọn Chi đoàn, người nhận và nhập lý do bàn giao.");
+      return;
+    }
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await api.post<{ message: string }>("/role-requests", {
+        loai_don_vi: "CHI_DOAN",
+        ma_don_vi: Number(handoverClassId),
+        ma_tai_khoan_nhan: Number(handoverTargetAcc),
+        ly_do: handoverReason.trim(),
+      });
+      setMsg(res.data.message);
+      setHandoverOpen(false);
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, "Gửi đề nghị bàn giao Bí thư LCĐ thất bại."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-extrabold text-ptit-red uppercase">
-          {isDoan
-            ? "Xét duyệt & Chốt ĐRL Toàn trường (Theo Lớp)"
-            : "Thẩm định ĐRL & Minh chứng Theo Lớp (BCH LCĐ)"}
-        </h1>
-        <p className="text-sm text-gray-600 mt-0.5">
-          {kyInfo ? `Kỳ đang mở: ${kyInfo.ten} • ` : ""}
-          {isDoan
-            ? "Tiếp nhận danh sách từng lớp do BCH LCĐ chuyển lên để thẩm định và chốt chính thức."
-            : "Duyệt hết toàn bộ sinh viên trong từng lớp rồi bấm chuyển danh sách lớp lên BCH Đoàn Học viện để chốt chính thức."}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-ptit-red uppercase">
+            {isDoan
+              ? "Xét duyệt & Chốt ĐRL Toàn trường (Theo Lớp)"
+              : "Thẩm định ĐRL & Minh chứng Theo Lớp (BCH LCĐ)"}
+          </h1>
+          <p className="text-sm text-gray-600 mt-0.5">
+            {kyInfo ? `Kỳ đang mở: ${kyInfo.ten} • ` : ""}
+            {isDoan
+              ? "Tiếp nhận danh sách từng lớp do BCH LCĐ chuyển lên để thẩm định và chốt chính thức."
+              : "Duyệt hết toàn bộ sinh viên trong từng lớp rồi bấm chuyển danh sách lớp lên BCH Đoàn Học viện để chốt chính thức."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isDoan && classes.length > 0 && (
+            <button
+              type="button"
+              onClick={openLcdHandover}
+              className="border-2 border-ptit-red text-ptit-red hover:bg-ptit-pink/50 text-xs sm:text-sm font-bold px-4 py-2 rounded-full transition"
+            >
+              Đề nghị bàn giao Bí thư LCĐ
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              void downloadFile("/exports/training-scores", "tong_hop_drl.csv", {
+                ma_ky_ren_luyen: kyInfo?.ma_ky_ren_luyen,
+                ma_chi_doan: selectedClassId ?? undefined,
+              }).catch((e) => setErr(getErrorMessage(e, "Xuất báo cáo ĐRL thất bại.")));
+            }}
+            className="border-2 border-green-700 text-green-800 hover:bg-green-50 text-xs sm:text-sm font-bold px-4 py-2 rounded-full transition"
+          >
+            ⬇ Xuất Excel ĐRL {activeClass ? `(${activeClass.ten})` : ""}
+          </button>
+        </div>
       </div>
 
       {/* Khối chọn Lớp / Chi đoàn + tiến độ duyệt cả lớp */}
@@ -702,6 +776,80 @@ export default function AdminTrainingScoresPage() {
                   className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-sm font-bold"
                 >
                   Xác nhận từ chối
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal đề nghị bàn giao Bí thư Chi đoàn lên BCH Đoàn Học viện */}
+      {handoverOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <h2 className="text-lg font-extrabold text-ptit-red uppercase">
+              Đề nghị bàn giao Bí thư Chi đoàn
+            </h2>
+            <p className="text-xs text-gray-600 leading-relaxed">
+              Đề nghị sẽ được gửi lên <strong>BCH Đoàn Học viện</strong> xét duyệt (theo Sơ đồ 2.4.1). Khi được duyệt, hệ thống tự động nâng quyền người mới và thu hồi quyền Bí thư cũ nếu không còn phụ trách Chi đoàn nào.
+            </p>
+            <form onSubmit={submitLcdHandover} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Chi đoàn bàn giao</label>
+                <select
+                  required
+                  value={handoverClassId}
+                  onChange={(e) => setHandoverClassId(e.target.value)}
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
+                >
+                  {classes.map((c) => (
+                    <option key={c.ma_chi_doan} value={c.ma_chi_doan}>
+                      {c.ten}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Tài khoản Bí thư mới</label>
+                <select
+                  required
+                  value={handoverTargetAcc}
+                  onChange={(e) => setHandoverTargetAcc(e.target.value)}
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
+                >
+                  <option value="">-- Chọn tài khoản sinh viên --</option>
+                  {handoverCandidates.map((c) => (
+                    <option key={c.ma_tai_khoan} value={c.ma_tai_khoan}>
+                      {c.ho_ten} {c.mssv ? `(${c.mssv})` : `(@${c.ten_dang_nhap})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Lý do bàn giao *</label>
+                <textarea
+                  rows={3}
+                  required
+                  value={handoverReason}
+                  onChange={(e) => setHandoverReason(e.target.value)}
+                  placeholder="VD: Bàn giao nhiệm kỳ mới 2026 - 2027..."
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setHandoverOpen(false)}
+                  className="px-4 py-2 rounded-full border border-gray-400 text-xs font-bold text-gray-700"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {busy ? "Đang gửi..." : "Gửi đề nghị lên Đoàn"}
                 </button>
               </div>
             </form>

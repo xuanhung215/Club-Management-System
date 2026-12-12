@@ -32,6 +32,22 @@ export default function AdminClubInfoPage() {
   const [banMsg, setBanMsg] = useState("");
   const [banErr, setBanErr] = useState("");
 
+  // Quản lý Bài đăng CLB lên Trang chủ
+  const [posts, setPosts] = useState<
+    { ma_bai_dang: number; tieu_de: string; noi_dung?: string | null; anh_bia_url?: string | null; thoi_diem_dang: string }[]
+  >([]);
+  const [newPost, setNewPost] = useState({ tieu_de: "", noi_dung: "", anh_bia_url: "" });
+  const [uploadingPostImg, setUploadingPostImg] = useState(false);
+  const [postMsg, setPostMsg] = useState("");
+  const [postErr, setPostErr] = useState("");
+
+  const loadPosts = useCallback(() => {
+    api
+      .get("/clubs/my/posts")
+      .then((r) => setPosts(r.data))
+      .catch(() => {});
+  }, []);
+
   const load = useCallback(() => {
     setLoading(true);
     api
@@ -57,7 +73,39 @@ export default function AdminClubInfoPage() {
 
   useEffect(() => {
     load();
-  }, [load]);
+    loadPosts();
+  }, [load, loadPosts]);
+
+  const handleCreatePost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPostMsg("");
+    setPostErr("");
+    try {
+      const res = await api.post<{ message: string }>("/clubs/my/posts", {
+        tieu_de: newPost.tieu_de.trim(),
+        noi_dung: newPost.noi_dung.trim() || null,
+        anh_bia_url: newPost.anh_bia_url.trim() || null,
+      });
+      setPostMsg(res.data.message);
+      setNewPost({ tieu_de: "", noi_dung: "", anh_bia_url: "" });
+      loadPosts();
+    } catch (error: unknown) {
+      setPostErr(getErrorMessage(error, "Đăng bài thất bại."));
+    }
+  };
+
+  const handleDeletePost = async (postId: number) => {
+    if (!window.confirm("Bạn có chắc muốn xóa bài đăng này khỏi Trang chủ?")) return;
+    setPostMsg("");
+    setPostErr("");
+    try {
+      await api.delete(`/clubs/my/posts/${postId}`);
+      setPostMsg("Đã xóa bài đăng.");
+      loadPosts();
+    } catch (error: unknown) {
+      setPostErr(getErrorMessage(error, "Xóa bài đăng thất bại."));
+    }
+  };
 
   const onLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -430,6 +478,105 @@ export default function AdminClubInfoPage() {
             + Thêm ban chuyên môn
           </button>
         </form>
+      </div>
+
+      {/* Form 3: Bài đăng CLB hiển thị trên Trang chủ */}
+      <div className="bg-white border border-gray-300 rounded-2xl p-6 shadow-sm space-y-5">
+        <h2 className="text-base font-extrabold text-gray-900 uppercase border-b pb-2.5">
+          3. Bài đăng CLB lên Trang chủ ({posts.length})
+        </h2>
+
+        <form onSubmit={handleCreatePost} className="space-y-3 bg-ptit-surface rounded-2xl p-4 border">
+          <div className="text-sm font-bold text-ptit-red">+ Tạo bài đăng mới</div>
+          <input
+            required
+            value={newPost.tieu_de}
+            onChange={(e) => setNewPost({ ...newPost, tieu_de: e.target.value })}
+            placeholder="Tiêu đề bài đăng (VD: RECAP | ĐÊM GALA KẾT NỐI 2026) *"
+            className="w-full bg-white border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+          />
+          <textarea
+            rows={3}
+            value={newPost.noi_dung}
+            onChange={(e) => setNewPost({ ...newPost, noi_dung: e.target.value })}
+            placeholder="Nội dung chi tiết bài đăng..."
+            className="w-full bg-white border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              {newPost.anh_bia_url && (
+                <img
+                  src={resolveMediaUrl(newPost.anh_bia_url) || ""}
+                  alt="Ảnh bài đăng"
+                  className="h-14 w-24 object-cover rounded-lg border"
+                />
+              )}
+              <label className="cursor-pointer bg-white border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-4 py-1.5 rounded-full transition">
+                {uploadingPostImg ? "Đang tải ảnh..." : "Tải ảnh bài đăng (≤ 5MB)"}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    setUploadingPostImg(true);
+                    setPostErr("");
+                    try {
+                      const url = await uploadImage(f, "posts");
+                      setNewPost((p) => ({ ...p, anh_bia_url: url }));
+                    } catch (error: unknown) {
+                      setPostErr(getErrorMessage(error, "Tải ảnh thất bại."));
+                    } finally {
+                      setUploadingPostImg(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+            <button
+              type="submit"
+              className="bg-ptit-red hover:bg-ptit-redDark text-white font-bold px-6 py-2 rounded-full text-xs sm:text-sm transition"
+            >
+              Đăng bài lên Trang chủ
+            </button>
+          </div>
+          {postErr && <div className="text-xs text-ptit-red font-medium">{postErr}</div>}
+          {postMsg && <div className="text-xs text-green-700 font-medium">{postMsg}</div>}
+        </form>
+
+        <div className="divide-y divide-gray-200">
+          {posts.map((p) => (
+            <div key={p.ma_bai_dang} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {p.anh_bia_url && (
+                  <img
+                    src={resolveMediaUrl(p.anh_bia_url) || ""}
+                    alt={p.tieu_de}
+                    className="w-20 h-14 object-cover rounded-lg border shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-gray-900 truncate">{p.tieu_de}</div>
+                  {p.noi_dung && <div className="text-xs text-gray-600 line-clamp-1">{p.noi_dung}</div>}
+                  <div className="text-[11px] text-gray-400">
+                    {new Date(p.thoi_diem_dang).toLocaleString("vi-VN")}
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleDeletePost(p.ma_bai_dang)}
+                className="text-xs font-bold text-ptit-red hover:underline shrink-0 self-end sm:self-center"
+              >
+                Xóa bài
+              </button>
+            </div>
+          ))}
+          {posts.length === 0 && (
+            <div className="py-4 text-center text-xs text-gray-500">Chưa có bài đăng nào từ CLB.</div>
+          )}
+        </div>
       </div>
     </div>
   );

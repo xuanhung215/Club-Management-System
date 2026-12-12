@@ -78,6 +78,18 @@ class TransferLeadershipRequest(BaseModel):
     chuc_vu_cu: str = "Cựu Chủ nhiệm"
 
 
+class ClubPostCreate(BaseModel):
+    tieu_de: str
+    noi_dung: str | None = None
+    anh_bia_url: str | None = None
+
+
+class ClubPostUpdate(BaseModel):
+    tieu_de: str | None = None
+    noi_dung: str | None = None
+    anh_bia_url: str | None = None
+
+
 class ClubDetail(BaseModel):
     ma_clb: int
     ten: str

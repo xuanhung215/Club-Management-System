@@ -71,7 +71,10 @@ export default function Layout() {
             </div>
 
             {/* Thông tin sinh viên (nhấn để vào Hồ sơ cá nhân) + nút chuyển nhanh Cổng Quản trị nếu kiêm nhiệm */}
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+              <div className="md:hidden">
+                <NotificationBell tone="light" />
+              </div>
               {(user?.vai_tro === "BCN_CLB" || user?.vai_tro === "BCH_LCD") && (
                 <Link
                   to="/admin"

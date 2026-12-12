@@ -75,7 +75,7 @@ def get_user_context(db: Session, user: TaiKhoan) -> dict:
         "vai_tro": role,
         "trang_thai": user.trang_thai,
         "ho_ten": sv.ho_ten if sv else None,
-        "email": sv.email if sv else None,
+        "email": (sv.email if sv and sv.email else user.email),
         "mssv": sv.mssv if sv else None,
         "ma_sinh_vien": sv.ma_sinh_vien if sv else None,
         "ma_clb": ma_clb,

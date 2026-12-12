@@ -23,6 +23,7 @@ class TaiKhoan(Base):
     __tablename__ = "tai_khoan"
     ma_tai_khoan: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     ten_dang_nhap: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    email: Mapped[str | None] = mapped_column(String(255))
     mat_khau_bam: Mapped[str] = mapped_column(Text, nullable=False)
     ma_vai_tro: Mapped[int] = mapped_column(ForeignKey("vai_tro.ma_vai_tro"), nullable=False, index=True)
     trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="HOAT_DONG")
@@ -294,3 +295,32 @@ class AuditLog(Base):
     ma_doi_tuong: Mapped[str | None] = mapped_column(String(100))
     chi_tiet: Mapped[str | None] = mapped_column(Text)
     thoi_diem: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class MaOTP(Base):
+    __tablename__ = "ma_otp"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    ma_tai_khoan: Mapped[int] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    ma_otp: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    het_han: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    da_dung: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    thoi_diem_tao: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+
+
+class YeuCauChucVu(Base):
+    __tablename__ = "yeu_cau_chuc_vu"
+    ma_yeu_cau: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    loai_don_vi: Mapped[str] = mapped_column(String(20), nullable=False)  # CLB | CHI_DOAN
+    ma_clb: Mapped[int | None] = mapped_column(ForeignKey("cau_lac_bo.ma_clb"), index=True)
+    ma_chi_doan: Mapped[int | None] = mapped_column(ForeignKey("chi_doan.ma_chi_doan"), index=True)
+    ma_tai_khoan_gui: Mapped[int] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), nullable=False, index=True)
+    ma_tai_khoan_nhan: Mapped[int] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), nullable=False, index=True)
+    chuc_vu_de_nghi: Mapped[str] = mapped_column(String(100), nullable=False)
+    ly_do: Mapped[str] = mapped_column(Text, nullable=False)
+    duong_dan_minh_chung: Mapped[str | None] = mapped_column(Text)
+    trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="CHO_DUYET")
+    ly_do_tu_choi: Mapped[str | None] = mapped_column(Text)
+    ma_nguoi_duyet: Mapped[int | None] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), index=True)
+    thoi_diem_gui: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
+    thoi_diem_xu_ly: Mapped[datetime | None] = mapped_column(DateTime)

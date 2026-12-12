@@ -5,6 +5,7 @@ import { api } from "../api";
 import type { Role } from "../types";
 import { getErrorMessage } from "../utils/labels";
 import ptitLogo from "../assets/logo-ptit.png";
+import ptitBg from "../assets/ptitbg.jpeg";
 
 const roles: { key: Role; label: string }[] = [
   { key: "SINH_VIEN", label: "Sinh viên" },
@@ -20,9 +21,15 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
+  const [loginSuccess, setLoginSuccess] = useState("");
   const [forgot, setForgot] = useState(false);
+  const [forgotStep, setForgotStep] = useState<1 | 2>(1);
   const [forgotId, setForgotId] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [forgotMsg, setForgotMsg] = useState("");
+  const [forgotErr, setForgotErr] = useState("");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -45,25 +52,66 @@ export default function LoginPage() {
   const onForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotMsg("");
+    setForgotErr("");
+    setLoading(true);
     try {
       const res = await api.post<{ message: string }>("/auth/forgot-password", {
         identifier: forgotId.trim(),
       });
       setForgotMsg(res.data.message);
+      setForgotStep(2);
     } catch (err: unknown) {
-      setForgotMsg(getErrorMessage(err, "Có lỗi xảy ra"));
+      setForgotErr(getErrorMessage(err, "Có lỗi xảy ra khi gửi mã OTP"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setForgotErr("");
+    if (newPassword.length < 6) {
+      setForgotErr("Mật khẩu mới tối thiểu 6 ký tự.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setForgotErr("Mật khẩu xác nhận không khớp.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.post<{ message: string }>("/auth/reset-password", {
+        identifier: forgotId.trim(),
+        otp: otpCode.trim(),
+        new_password: newPassword,
+      });
+      setForgot(false);
+      setForgotStep(1);
+      setOtpCode("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setForgotMsg("");
+      setLoginSuccess(res.data.message);
+      setIdentifier(forgotId.trim());
+      setPassword("");
+    } catch (err: unknown) {
+      setForgotErr(getErrorMessage(err, "Đặt lại mật khẩu thất bại"));
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    /*
-     * Placeholder ảnh nền trường PTIT:
-     * Sau này chỉ cần thêm file ảnh vào public/bg-ptit.jpg và đổi style thành:
-     * style={{ backgroundImage: "url('/bg-ptit.jpg')" }}
-     */
-    <div className="min-h-screen relative flex items-center justify-center p-4 bg-gradient-to-br from-[#e7b49b] via-[#d9b8a7] to-[#b5aca5] bg-cover bg-center">
-      {/* Lớp phủ mờ nhẹ giống ảnh nền tòa nhà PTIT */}
-      <div className="absolute inset-0 bg-white/25 backdrop-blur-[2px]" />
+    <div className="min-h-screen relative overflow-hidden flex items-center justify-center p-4 bg-[#e8dcd5]">
+      {/* Ảnh nền tòa nhà PTIT zoom & căn đúng mặt tiền cam + làm mờ nhẹ giống mẫu */}
+      <img
+        src={ptitBg}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-[50%_80%] origin-bottom scale-x-[1.3] scale-y-[1.22] blur-[1px] opacity-80 select-none pointer-events-none"
+      />
+      {/* Lớp phủ sáng mờ nhẹ giúp nổi bật khung đăng nhập */}
+      <div className="absolute inset-0 bg-white/30" />
 
       <div className="relative z-10 w-full max-w-[800px] bg-white rounded-[24px] shadow-2xl px-7 sm:px-14 py-9 sm:py-11">
         {/* Header logo & tiêu đề */}
@@ -165,13 +213,22 @@ export default function LoginPage() {
                 type="button"
                 onClick={() => {
                   setForgot(true);
+                  setForgotStep(1);
                   setForgotMsg("");
+                  setForgotErr("");
+                  setLoginSuccess("");
                 }}
                 className="text-ptit-red font-bold hover:underline"
               >
                 Quên mật khẩu?
               </button>
             </div>
+
+            {loginSuccess && (
+              <div className="text-[14px] text-green-800 bg-green-50 border border-green-400 rounded-xl px-4 py-2.5 font-semibold">
+                ✓ {loginSuccess}
+              </div>
+            )}
 
             {error && (
               <div className="text-[14px] text-ptit-red bg-ptit-pink/50 border border-ptit-salmon rounded-xl px-4 py-2.5">
@@ -197,12 +254,12 @@ export default function LoginPage() {
               </div>
             </div>
           </form>
-        ) : (
+        ) : forgotStep === 1 ? (
           <form onSubmit={onForgot} className="space-y-4">
             <div>
-              <h2 className="font-bold text-ptit-red text-[16px]">Quên mật khẩu</h2>
+              <h2 className="font-bold text-ptit-red text-[16px]">Quên mật khẩu — Bước 1/2</h2>
               <p className="text-[13px] text-gray-600 mt-1">
-                Nhập MSSV hoặc email sinh viên để nhận hướng dẫn đặt lại mật khẩu.
+                Nhập MSSV, email sinh viên hoặc tên đăng nhập để nhận mã OTP 6 số qua email.
               </p>
             </div>
             <input
@@ -210,31 +267,99 @@ export default function LoginPage() {
               onChange={(e) => setForgotId(e.target.value)}
               required
               className="w-full border border-gray-500 rounded-xl px-4 py-2.5 text-[14px] focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
-              placeholder="MSSV / Email"
+              placeholder="VD: n24dcpt015@student.ptit.hcm.edu.vn hoặc n24dcpt015"
             />
-            {forgotMsg && (
-              <div className="text-[13px] text-ptit-redDark bg-ptit-pink/50 border border-ptit-salmon rounded-xl px-3.5 py-2">
-                {forgotMsg}
+            {forgotErr && (
+              <div className="text-[13px] text-ptit-red bg-ptit-pink/50 border border-ptit-salmon rounded-xl px-3.5 py-2">
+                {forgotErr}
               </div>
             )}
             <div className="flex gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => setForgot(false)}
+                onClick={() => {
+                  setForgot(false);
+                  setForgotErr("");
+                }}
                 className="flex-1 border border-gray-400 rounded-full py-2.5 text-[14px] font-semibold text-gray-700 hover:bg-gray-50"
               >
                 Quay lại
               </button>
               <button
                 type="submit"
-                className="flex-1 bg-ptit-red hover:bg-ptit-redDark text-white rounded-full py-2.5 text-[14px] font-bold"
+                disabled={loading}
+                className="flex-1 bg-ptit-red hover:bg-ptit-redDark text-white rounded-full py-2.5 text-[14px] font-bold disabled:opacity-60"
               >
-                Gửi yêu cầu
+                {loading ? "Đang gửi..." : "Gửi mã OTP"}
               </button>
             </div>
-            <p className="text-[11px] text-gray-500 text-center">
-              * Tính năng gửi OTP qua Email sẽ được kích hoạt ở giai đoạn 2.
-            </p>
+          </form>
+        ) : (
+          <form onSubmit={onResetPassword} className="space-y-4">
+            <div>
+              <h2 className="font-bold text-ptit-red text-[16px]">Đặt lại mật khẩu — Bước 2/2</h2>
+              <p className="text-[13px] text-gray-600 mt-1">
+                Nhập mã OTP 6 số vừa nhận và mật khẩu mới cho tài khoản <strong>{forgotId}</strong>.
+              </p>
+            </div>
+            {forgotMsg && (
+              <div className="text-[13px] text-green-800 bg-green-50 border border-green-400 rounded-xl px-3.5 py-2">
+                ✓ {forgotMsg}
+              </div>
+            )}
+            <div className="space-y-3">
+              <input
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                required
+                inputMode="numeric"
+                maxLength={6}
+                className="w-full border border-gray-500 rounded-xl px-4 py-2.5 text-[15px] font-mono tracking-widest text-center focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
+                placeholder="Nhập mã OTP 6 số"
+              />
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={6}
+                className="w-full border border-gray-500 rounded-xl px-4 py-2.5 text-[14px] focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
+                placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
+              />
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                minLength={6}
+                className="w-full border border-gray-500 rounded-xl px-4 py-2.5 text-[14px] focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
+                placeholder="Xác nhận mật khẩu mới"
+              />
+            </div>
+            {forgotErr && (
+              <div className="text-[13px] text-ptit-red bg-ptit-pink/50 border border-ptit-salmon rounded-xl px-3.5 py-2">
+                {forgotErr}
+              </div>
+            )}
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotStep(1);
+                  setForgotErr("");
+                }}
+                className="flex-1 border border-gray-400 rounded-full py-2.5 text-[14px] font-semibold text-gray-700 hover:bg-gray-50"
+              >
+                Gửi lại OTP
+              </button>
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex-1 bg-ptit-red hover:bg-ptit-redDark text-white rounded-full py-2.5 text-[14px] font-bold disabled:opacity-60"
+              >
+                {loading ? "Đang xử lý..." : "Đặt lại mật khẩu"}
+              </button>
+            </div>
           </form>
         )}
       </div>

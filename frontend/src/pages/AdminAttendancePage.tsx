@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
-import { api } from "../api";
+import { api, downloadFile } from "../api";
 import { useAuth } from "../auth";
 import type { EventAttendanceData, EventItem } from "../types";
 import { formatStatus, getErrorMessage } from "../utils/labels";
@@ -23,6 +23,10 @@ export default function AdminAttendancePage() {
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<{ ok: boolean; text: string } | null>(null);
   const [logs, setLogs] = useState<ScanLogItem[]>([]);
+
+  // Manual fallback check-in modal state
+  const [manualTarget, setManualTarget] = useState<{ ma_dang_ky: number; ho_ten: string; mssv: string } | null>(null);
+  const [manualReason, setManualReason] = useState("");
 
   // Camera scanner state
   const [cameraOn, setCameraOn] = useState(false);
@@ -196,6 +200,40 @@ export default function AdminAttendancePage() {
       loadAttendance(selectedId);
     } catch (err: unknown) {
       setBanner({ ok: false, text: getErrorMessage(err, "Chốt danh sách thất bại.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitManualAttendance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedId || !manualTarget) return;
+    if (manualReason.trim().length < 2) {
+      setBanner({ ok: false, text: "Vui lòng nhập lý do điểm danh thủ công (tối thiểu 2 ký tự)." });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await api.post<{ message: string }>("/attendance/manual", {
+        ma_hoat_dong: selectedId,
+        ma_dang_ky: manualTarget.ma_dang_ky,
+        ly_do: manualReason.trim(),
+      });
+      setBanner({ ok: true, text: res.data.message });
+      setLogs((prev) => [
+        {
+          id: Date.now(),
+          ok: true,
+          text: `[Thủ công] ${res.data.message}`,
+          time: new Date().toLocaleTimeString("vi-VN"),
+        },
+        ...prev.slice(0, 14),
+      ]);
+      setManualTarget(null);
+      setManualReason("");
+      loadAttendance(selectedId);
+    } catch (err: unknown) {
+      setBanner({ ok: false, text: getErrorMessage(err, "Điểm danh thủ công thất bại.") });
     } finally {
       setBusy(false);
     }
@@ -400,9 +438,27 @@ export default function AdminAttendancePage() {
               <h2 className="text-base font-extrabold text-gray-900 uppercase">
                 Danh sách tham gia ({data.so_luong_diem_danh} / {data.so_luong_dang_ky} đã điểm danh)
               </h2>
-              <span className="bg-ptit-pink text-ptit-redDark text-xs font-extrabold px-3 py-1 rounded-full">
-                Điểm quy đổi: +{data.diem_ren_luyen_quy_doi} ĐRL
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="bg-ptit-pink text-ptit-redDark text-xs font-extrabold px-3 py-1 rounded-full">
+                  Điểm quy đổi: +{data.diem_ren_luyen_quy_doi} ĐRL
+                </span>
+                {selectedId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void downloadFile(
+                        `/exports/event-attendance/${selectedId}`,
+                        `diem_danh_su_kien_${selectedId}.csv`
+                      ).catch((e) =>
+                        setBanner({ ok: false, text: getErrorMessage(e, "Xuất danh sách điểm danh thất bại.") })
+                      );
+                    }}
+                    className="border border-green-700 text-green-800 hover:bg-green-50 text-xs font-bold px-3 py-1 rounded-full transition"
+                  >
+                    ⬇ Xuất Excel
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="overflow-x-auto">
@@ -446,14 +502,32 @@ export default function AdminAttendancePage() {
                           )}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          {row.ma_qr && !row.da_diem_danh && !isFinalized && (
-                            <button
-                              type="button"
-                              onClick={() => setManualQr(row.ma_qr || "")}
-                              className="text-xs font-bold text-ptit-red hover:underline"
-                            >
-                              Dán mã QR
-                            </button>
+                          {!row.da_diem_danh && !isFinalized && (
+                            <div className="flex items-center justify-end gap-2">
+                              {row.ma_qr && (
+                                <button
+                                  type="button"
+                                  onClick={() => setManualQr(row.ma_qr || "")}
+                                  className="text-xs font-bold text-gray-600 hover:text-ptit-red hover:underline"
+                                >
+                                  Dán QR
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setManualTarget({
+                                    ma_dang_ky: row.ma_dang_ky,
+                                    ho_ten: row.ho_ten,
+                                    mssv: row.mssv,
+                                  });
+                                  setManualReason("");
+                                }}
+                                className="text-xs font-bold text-ptit-red border border-ptit-salmon bg-ptit-pink/40 hover:bg-ptit-pink px-2.5 py-1 rounded-full transition"
+                              >
+                                Điểm danh tay
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -462,6 +536,53 @@ export default function AdminAttendancePage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal điểm danh thủ công dự phòng */}
+      {manualTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-200 space-y-4">
+            <h2 className="text-lg font-extrabold text-ptit-red uppercase">Điểm danh thủ công dự phòng</h2>
+            <p className="text-sm text-gray-700">
+              Xác nhận có mặt cho sinh viên <strong>{manualTarget.ho_ten}</strong> ({manualTarget.mssv}).
+              Hành động này sẽ được ghi vào nhật ký hệ thống (Audit Log).
+            </p>
+            <form onSubmit={submitManualAttendance} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Lý do điểm danh tay <span className="text-ptit-red">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={manualReason}
+                  onChange={(e) => setManualReason(e.target.value)}
+                  placeholder="VD: Điện thoại sinh viên hết pin / Camera lỗi không quét được QR"
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualTarget(null);
+                    setManualReason("");
+                  }}
+                  className="px-4 py-2 rounded-full text-xs font-bold border border-gray-400 text-gray-700 hover:bg-gray-100"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-5 py-2 rounded-full text-xs font-bold bg-ptit-red hover:bg-ptit-redDark text-white disabled:opacity-50"
+                >
+                  Xác nhận có mặt
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

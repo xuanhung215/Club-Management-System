@@ -19,7 +19,10 @@ export function resolveMediaUrl(url?: string | null): string | null {
   return `${API_ORIGIN}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
-export async function uploadImage(file: File, folder: "events" | "clubs" | "speakers" | "general"): Promise<string> {
+export async function uploadImage(
+  file: File,
+  folder: "events" | "clubs" | "speakers" | "posts" | "review_requests" | "general"
+): Promise<string> {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("folder", folder);
@@ -27,4 +30,23 @@ export async function uploadImage(file: File, folder: "events" | "clubs" | "spea
     headers: { "Content-Type": "multipart/form-data" },
   });
   return res.data.url;
+}
+
+export async function downloadFile(
+  url: string,
+  fallbackFilename: string,
+  params?: Record<string, string | number | undefined | null>
+): Promise<void> {
+  const res = await api.get(url, { params, responseType: "blob" });
+  const disposition = String(res.headers["content-disposition"] || "");
+  const match = disposition.match(/filename="?([^"]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
+  const blobUrl = URL.createObjectURL(res.data as Blob);
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(blobUrl);
 }

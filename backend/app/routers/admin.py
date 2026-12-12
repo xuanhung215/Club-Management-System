@@ -325,7 +325,7 @@ def list_accounts(
                 "thoi_diem_tao": a.thoi_diem_tao,
                 "ho_ten": sv.ho_ten if sv else None,
                 "mssv": sv.mssv if sv else None,
-                "email": sv.email if sv else None,
+                "email": sv.email if (sv and sv.email) else a.email,
                 "ma_clb": club_pair[0] if club_pair else None,
                 "ten_clb": club_pair[1] if club_pair else None,
                 "chi_doan_phu_trach": cd_by_bi_thu.get(a.ma_tai_khoan, []),
@@ -350,6 +350,7 @@ def create_account(
 
     acc = TaiKhoan(
         ten_dang_nhap=username,
+        email=payload.email.strip() if payload.email else None,
         mat_khau_bam=hash_password(payload.password),
         ma_vai_tro=role_obj.ma_vai_tro,
         trang_thai="HOAT_DONG",

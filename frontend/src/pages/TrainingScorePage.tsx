@@ -109,6 +109,73 @@ export default function TrainingScorePage() {
     }
   };
 
+  const handlePrintPdf = () => {
+    if (!data) return;
+    const w = window.open("", "_blank", "width=900,height=720");
+    if (!w) return;
+    const rowsHtml = data.tieu_chi
+      .map((tc) => {
+        const tpl = DRL_TEMPLATE.find((t) => t.thu_tu === tc.thu_tu);
+        const sub = subScores[tc.ma_tieu_chi] || {};
+        const subHtml = (tpl?.items || [])
+          .map(
+            (it) =>
+              `<tr>
+                <td style="padding:5px 8px;border:1px solid #333;">${it.code} ${it.label}</td>
+                <td style="padding:5px 8px;border:1px solid #333;text-align:center;">${it.isDeduction ? it.min : it.max}đ</td>
+                <td style="padding:5px 8px;border:1px solid #333;text-align:center;">${sub[it.code] ?? 0}</td>
+              </tr>`
+          )
+          .join("");
+        const tcSelf = criterionTotals[tc.ma_tieu_chi]?.withEvents ?? 0;
+        const tcApproved = tc.diem_duoc_xac_nhan != null ? tc.diem_duoc_xac_nhan : "—";
+        return `
+          <tr style="background:#f3f4f6;font-weight:bold;">
+            <td style="padding:6px 8px;border:1px solid #333;">Tiêu chí ${tc.thu_tu}: ${tc.ten}</td>
+            <td style="padding:6px 8px;border:1px solid #333;text-align:center;">${tc.diem_toi_da}đ</td>
+            <td style="padding:6px 8px;border:1px solid #333;text-align:center;">Tự chấm: ${tcSelf}đ | Duyệt: ${tcApproved}</td>
+          </tr>
+          ${subHtml}
+        `;
+      })
+      .join("");
+
+    w.document.write(`<!doctype html>
+<html><head><meta charset="utf-8"><title>Phiếu ĐRL - ${data.sinh_vien.mssv}</title>
+<style>
+  body { font-family: "Times New Roman", serif; color:#111; margin:24px; font-size:13px; }
+  h1 { text-align:center; font-size:16px; margin:8px 0; text-transform:uppercase; }
+  .meta { display:flex; justify-content:space-between; margin-bottom:12px; font-size:13px; }
+  table { width:100%; border-collapse:collapse; margin-top:10px; }
+  th { background:#A61D21; color:#fff; padding:6px 8px; border:1px solid #333; }
+  .sig { display:flex; justify-content:space-between; margin-top:32px; text-align:center; }
+  @media print { .no-print { display:none; } }
+</style></head><body>
+  <div style="display:flex;justify-content:space-between;font-weight:bold;font-size:12px;margin-bottom:8px;">
+    <div>HỌC VIỆN CÔNG NGHỆ BƯU CHÍNH VIỄN THÔNG<br/>CƠ SỞ TẠI TP. HỒ CHÍ MINH</div>
+    <div style="text-align:right;">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br/>Độc lập - Tự do - Hạnh phúc</div>
+  </div>
+  <h1>PHIẾU ĐÁNH GIÁ KẾT QUẢ RÈN LUYỆN SINH VIÊN (MẪU 01-PL2)</h1>
+  <div style="text-align:center;font-weight:bold;margin-bottom:12px;">${data.ky_hien_tai.ten}</div>
+  <div class="meta">
+    <div><strong>Họ và tên:</strong> ${data.sinh_vien.ho_ten}</div>
+    <div><strong>MSSV:</strong> ${data.sinh_vien.mssv}</div>
+    <div><strong>Tổng điểm:</strong> ${liveTotal}/100 (${liveRank})</div>
+  </div>
+  <table>
+    <thead><tr><th>Nội dung tiêu chí đánh giá</th><th style="width:90px;">Tối đa</th><th style="width:160px;">Điểm chấm</th></tr></thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="sig">
+    <div><strong>Sinh viên tự đánh giá</strong><br/><br/><br/>${data.sinh_vien.ho_ten}</div>
+    <div><strong>TM. BCH Chi đoàn</strong><br/><br/><br/>(Ký, ghi rõ họ tên)</div>
+    <div><strong>TM. BCH Đoàn Học viện</strong><br/><br/><br/>(Ký, đóng dấu)</div>
+  </div>
+  <script>window.onload=function(){window.print();}</script>
+</body></html>`);
+    w.document.close();
+  };
+
   if (loading) {
     return <div className="py-12 text-center text-sm text-gray-500">Đang tải Phiếu đánh giá điểm rèn luyện...</div>;
   }
@@ -173,6 +240,13 @@ export default function TrainingScorePage() {
               ))}
             </select>
           </div>
+          <button
+            type="button"
+            onClick={handlePrintPdf}
+            className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/50 text-xs font-bold px-4 py-1.5 rounded-full transition"
+          >
+            🖨️ In / Xuất PDF
+          </button>
           {!isLocked && (
             <button
               type="button"

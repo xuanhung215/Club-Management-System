@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.models import models  # noqa: F401
-from app.routers import admin, attendance, auth, clubs, events, evidences, home, notifications, students, training_scores, uploads
+from app.routers import admin, attendance, auth, clubs, events, evidences, exports, home, notifications, role_requests, students, training_scores, uploads
 
 app = FastAPI(title=settings.app_name)
 
@@ -45,6 +45,7 @@ def on_startup():
         conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS dia_diem VARCHAR(255)"))
         conn.execute(text("ALTER TABLE chi_tiet_diem_ren_luyen ADD COLUMN IF NOT EXISTS chi_tiet_muc TEXT"))
         conn.execute(text("ALTER TABLE diem_ren_luyen ADD COLUMN IF NOT EXISTS ly_do_phan_hoi TEXT"))
+        conn.execute(text("ALTER TABLE tai_khoan ADD COLUMN IF NOT EXISTS email VARCHAR(255)"))
 
 
 app.include_router(auth.router)
@@ -58,6 +59,8 @@ app.include_router(training_scores.router)
 app.include_router(notifications.router)
 app.include_router(admin.router)
 app.include_router(uploads.router)
+app.include_router(exports.router)
+app.include_router(role_requests.router)
 
 
 @app.get("/api/health")

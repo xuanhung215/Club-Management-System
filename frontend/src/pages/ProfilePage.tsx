@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { api, resolveMediaUrl } from "../api";
+import { api, resolveMediaUrl, uploadImage } from "../api";
 import { useAuth } from "../auth";
 import type { MyEventTicket, ReviewRequest, StudentMe } from "../types";
 import type { NotificationItem } from "../components/NotificationBell";
@@ -34,9 +34,25 @@ export default function ProfilePage() {
     thoi_gian: "",
     noi_dung: "",
     ghi_chu: "",
+    duong_dan_minh_chung: "",
   });
+  const [uploadingReviewFile, setUploadingReviewFile] = useState(false);
   const [reviewMsg, setReviewMsg] = useState("");
   const [reviewErr, setReviewErr] = useState("");
+
+  // Yêu cầu xác nhận chức vụ gửi BCH Đoàn Học viện (Sơ đồ 2.4.1)
+  const [roleOpts, setRoleOpts] = useState<{
+    clubs: { ma_clb: number; ten: string }[];
+    chi_doans: { ma_chi_doan: number; ten: string }[];
+  } | null>(null);
+  const [myRoleReqs, setMyRoleReqs] = useState<
+    { ma_yeu_cau: number; chuc_vu_de_nghi: string; ten_don_vi: string; ly_do: string; trang_thai: string; ly_do_tu_choi: string | null; thoi_diem_gui: string }[]
+  >([]);
+  const [roleReqType, setRoleReqType] = useState<"CLB" | "CHI_DOAN">("CLB");
+  const [roleReqUnit, setRoleReqUnit] = useState("");
+  const [roleReqReason, setRoleReqReason] = useState("");
+  const [roleReqMsg, setRoleReqMsg] = useState("");
+  const [roleReqErr, setRoleReqErr] = useState("");
 
   // Đổi mật khẩu
   const [pwForm, setPwForm] = useState({ old_password: "", new_password: "", confirm_password: "" });
@@ -181,13 +197,56 @@ export default function ProfilePage() {
     }
 
     try {
-      await api.post("/students/me/review-requests", { noi_dung: parts.join(" | ") });
-      setReviewForm({ clb: "", chuc_vu: "", thoi_gian: "", noi_dung: "", ghi_chu: "" });
+      await api.post("/students/me/review-requests", {
+        noi_dung: parts.join(" | "),
+        duong_dan_minh_chung: reviewForm.duong_dan_minh_chung || null,
+      });
+      setReviewForm({ clb: "", chuc_vu: "", thoi_gian: "", noi_dung: "", ghi_chu: "", duong_dan_minh_chung: "" });
       setReviewMsg("Đã gửi yêu cầu xét duyệt thành công.");
       const rr = await api.get<ReviewRequest[]>("/students/me/review-requests");
       setRequests(rr.data);
     } catch (e: unknown) {
       setReviewErr(getErrorMessage(e, "Gửi yêu cầu thất bại."));
+    }
+  };
+
+  useEffect(() => {
+    if (section !== "review") return;
+    api
+      .get<{ clubs: { ma_clb: number; ten: string }[]; chi_doans: { ma_chi_doan: number; ten: string }[] }>("/role-requests/options")
+      .then((r) => setRoleOpts(r.data))
+      .catch(() => {});
+    api
+      .get<
+        { ma_yeu_cau: number; chuc_vu_de_nghi: string; ten_don_vi: string; ly_do: string; trang_thai: string; ly_do_tu_choi: string | null; thoi_diem_gui: string }[]
+      >("/role-requests/me")
+      .then((r) => setMyRoleReqs(r.data))
+      .catch(() => {});
+  }, [section]);
+
+  const submitRoleConfirmation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRoleReqMsg("");
+    setRoleReqErr("");
+    if (!roleReqUnit || roleReqReason.trim().length < 3) {
+      setRoleReqErr("Vui lòng chọn đơn vị và nhập lý do xác nhận chức vụ.");
+      return;
+    }
+    try {
+      const res = await api.post<{ message: string }>("/role-requests", {
+        loai_don_vi: roleReqType,
+        ma_don_vi: Number(roleReqUnit),
+        ly_do: roleReqReason.trim(),
+      });
+      setRoleReqMsg(res.data.message);
+      setRoleReqUnit("");
+      setRoleReqReason("");
+      const rr = await api.get<
+        { ma_yeu_cau: number; chuc_vu_de_nghi: string; ten_don_vi: string; ly_do: string; trang_thai: string; ly_do_tu_choi: string | null; thoi_diem_gui: string }[]
+      >("/role-requests/me");
+      setMyRoleReqs(rr.data);
+    } catch (errObj: unknown) {
+      setRoleReqErr(getErrorMessage(errObj, "Gửi yêu cầu xác nhận chức vụ thất bại."));
     }
   };
 
@@ -254,15 +313,15 @@ export default function ProfilePage() {
       </header>
 
       <div className="flex-1 flex flex-col md:flex-row">
-        {/* Sidebar trắng bên trái giống trang 16-18 mẫu thiết kế */}
-        <aside className="w-full md:w-[250px] bg-white border-b md:border-b-0 md:border-r border-gray-300 py-5 px-3.5 shrink-0">
-          <nav className="space-y-1.5">
+        {/* Sidebar trắng bên trái (cuộn ngang gọn trên mobile) */}
+        <aside className="w-full md:w-[250px] bg-white border-b md:border-b-0 md:border-r border-gray-300 py-3 md:py-5 px-3.5 shrink-0">
+          <nav className="flex md:flex-col gap-1.5 overflow-x-auto pb-1 md:pb-0">
             {menu.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => selectSection(item.key)}
-                className={`w-full text-left px-4 py-2.5 rounded-xl text-[15px] transition ${
+                className={`text-left px-4 py-2 md:py-2.5 rounded-xl text-xs sm:text-[15px] whitespace-nowrap transition md:w-full ${
                   section === item.key
                     ? "bg-ptit-salmon/90 text-ptit-redDark font-bold shadow-xs"
                     : "text-ptit-red font-semibold hover:bg-ptit-pink/50"
@@ -277,7 +336,7 @@ export default function ProfilePage() {
                 logout();
                 navigate("/login");
               }}
-              className="w-full text-left px-4 py-2.5 rounded-xl text-[15px] font-semibold text-ptit-red hover:bg-ptit-pink/60 transition"
+              className="text-left px-4 py-2 md:py-2.5 rounded-xl text-xs sm:text-[15px] whitespace-nowrap font-semibold text-ptit-red hover:bg-ptit-pink/60 transition md:w-full"
             >
               Đăng xuất
             </button>
@@ -483,11 +542,33 @@ export default function ProfilePage() {
                     <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
                       <h2 className="text-[16px] font-extrabold text-gray-900">Thông tin xác minh</h2>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="bg-[#E0F5FE] border-2 border-dashed border-sky-400 rounded-2xl p-4 flex flex-col items-center justify-center text-center min-h-[115px]">
-                          <div className="text-sm font-bold text-sky-900">Tài liệu minh chứng</div>
-                          <p className="text-xs text-sky-800/80 mt-1">
-                            Đính kèm ảnh/PDF (≤ 5MB) sẽ được kích hoạt cùng module Upload Minh chứng ở Ngày 5.
-                          </p>
+                        <div className="bg-[#E0F5FE] border-2 border-dashed border-sky-400 rounded-2xl p-4 flex flex-col items-center justify-center text-center min-h-[115px] space-y-2">
+                          <div className="text-sm font-bold text-sky-900">Tài liệu minh chứng (JPG/PNG/PDF ≤ 5MB)</div>
+                          <label className="cursor-pointer bg-white border border-sky-500 text-sky-900 hover:bg-sky-50 text-xs font-bold px-4 py-1.5 rounded-full transition">
+                            {uploadingReviewFile ? "Đang tải tệp..." : "Chọn tệp minh chứng"}
+                            <input
+                              type="file"
+                              accept=".jpg,.jpeg,.png,.webp,.pdf"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) return;
+                                setUploadingReviewFile(true);
+                                setReviewErr("");
+                                try {
+                                  const url = await uploadImage(f, "review_requests");
+                                  setReviewForm((p) => ({ ...p, duong_dan_minh_chung: url }));
+                                } catch (err: unknown) {
+                                  setReviewErr(getErrorMessage(err, "Tải tệp minh chứng thất bại."));
+                                } finally {
+                                  setUploadingReviewFile(false);
+                                }
+                              }}
+                            />
+                          </label>
+                          {reviewForm.duong_dan_minh_chung && (
+                            <div className="text-xs text-green-700 font-semibold">✓ Đã đính kèm tệp minh chứng</div>
+                          )}
                         </div>
                         <div className="bg-[#E0F5FE] border-2 border-dashed border-sky-400 rounded-2xl p-4 flex flex-col">
                           <label className="text-sm font-bold text-sky-900 mb-1.5">Ghi chú thêm (nếu có)</label>
@@ -537,8 +618,18 @@ export default function ProfilePage() {
                         >
                           <div>
                             <div className="font-medium text-gray-900">{r.noi_dung || "(Không có nội dung)"}</div>
-                            <div className="text-xs text-gray-500 mt-0.5">
-                              {new Date(r.thoi_diem_gui).toLocaleString("vi-VN")}
+                            <div className="text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-3">
+                              <span>{new Date(r.thoi_diem_gui).toLocaleString("vi-VN")}</span>
+                              {r.duong_dan_minh_chung && (
+                                <a
+                                  href={resolveMediaUrl(r.duong_dan_minh_chung) || "#"}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-ptit-red font-bold hover:underline"
+                                >
+                                  Xem tệp đính kèm ↗
+                                </a>
+                              )}
                             </div>
                           </div>
                           <span className="text-xs px-3 py-1 rounded-full bg-ptit-pink text-ptit-redDark font-bold whitespace-nowrap">
@@ -550,6 +641,98 @@ export default function ProfilePage() {
                         <div className="text-sm text-gray-500">Chưa có yêu cầu xét duyệt nào.</div>
                       )}
                     </div>
+                  </div>
+
+                  {/* Yêu cầu xác nhận chức vụ (Sơ đồ 2.4.1 — Gửi BCH Đoàn Học viện duyệt phân quyền) */}
+                  <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
+                    <div>
+                      <h2 className="text-[15px] font-extrabold text-ptit-red uppercase">
+                        Yêu cầu xác nhận chức vụ (Chủ nhiệm CLB / Bí thư Chi đoàn)
+                      </h2>
+                      <p className="text-xs text-gray-600 mt-0.5">
+                        Gửi yêu cầu tới BCH Đoàn Học viện để xác nhận chức vụ và cấp quyền quản trị đơn vị cho tài khoản của bạn.
+                      </p>
+                    </div>
+                    <form onSubmit={submitRoleConfirmation} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                      <div>
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Chức vụ đề nghị</label>
+                        <select
+                          value={roleReqType}
+                          onChange={(e) => {
+                            setRoleReqType(e.target.value as "CLB" | "CHI_DOAN");
+                            setRoleReqUnit("");
+                          }}
+                          className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
+                        >
+                          <option value="CLB">Chủ nhiệm CLB</option>
+                          <option value="CHI_DOAN">Bí thư Chi đoàn</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Đơn vị</label>
+                        <select
+                          required
+                          value={roleReqUnit}
+                          onChange={(e) => setRoleReqUnit(e.target.value)}
+                          className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
+                        >
+                          <option value="">-- Chọn đơn vị --</option>
+                          {roleReqType === "CLB"
+                            ? (roleOpts?.clubs || []).map((c) => (
+                                <option key={c.ma_clb} value={c.ma_clb}>
+                                  {c.ten}
+                                </option>
+                              ))
+                            : (roleOpts?.chi_doans || []).map((cd) => (
+                                <option key={cd.ma_chi_doan} value={cd.ma_chi_doan}>
+                                  {cd.ten}
+                                </option>
+                              ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-gray-700 mb-1">Lý do / Số quyết định *</label>
+                        <input
+                          required
+                          value={roleReqReason}
+                          onChange={(e) => setRoleReqReason(e.target.value)}
+                          placeholder="VD: Theo quyết định bổ nhiệm nhiệm kỳ 2026..."
+                          className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-xs font-semibold">
+                          {roleReqErr && <span className="text-ptit-red">{roleReqErr}</span>}
+                          {roleReqMsg && <span className="text-green-700">✓ {roleReqMsg}</span>}
+                        </div>
+                        <button
+                          type="submit"
+                          className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-6 py-2 rounded-full"
+                        >
+                          Gửi BCH Đoàn xét duyệt
+                        </button>
+                      </div>
+                    </form>
+
+                    {myRoleReqs.length > 0 && (
+                      <div className="space-y-2 border-t pt-3">
+                        <div className="text-xs font-bold text-gray-600 uppercase">Lịch sử yêu cầu chức vụ</div>
+                        {myRoleReqs.map((mr) => (
+                          <div key={mr.ma_yeu_cau} className="bg-ptit-gray rounded-xl px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span className="font-bold text-gray-900">
+                                {mr.chuc_vu_de_nghi} — {mr.ten_don_vi}
+                              </span>
+                              <div className="text-gray-600">{mr.ly_do}</div>
+                              {mr.ly_do_tu_choi && <div className="text-ptit-red">Từ chối: {mr.ly_do_tu_choi}</div>}
+                            </div>
+                            <span className="px-3 py-1 rounded-full bg-ptit-pink text-ptit-redDark font-bold">
+                              {formatStatus(mr.trang_thai)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

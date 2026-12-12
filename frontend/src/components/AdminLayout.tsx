@@ -39,6 +39,16 @@ const ADMIN_NAV: AdminNavItem[] = [
     roles: ["BCH_LCD", "ADMIN_DOAN"],
   },
   {
+    to: "/admin/review-requests",
+    label: "Duyệt yêu cầu hồ sơ",
+    roles: ["BCH_LCD", "ADMIN_DOAN"],
+  },
+  {
+    to: "/admin/role-requests",
+    label: "Duyệt chức vụ & Bàn giao",
+    roles: ["ADMIN_DOAN"],
+  },
+  {
     to: "/admin/system",
     label: "Quản trị Hệ thống & Dashboard",
     roles: ["ADMIN_DOAN"],
@@ -98,19 +108,19 @@ export default function AdminLayout() {
       </header>
 
       <div className="flex-1 flex flex-col md:flex-row w-full">
-        {/* Sidebar điều hướng trái */}
-        <aside className="w-full md:w-[260px] bg-white border-b md:border-b-0 md:border-r border-gray-300 py-5 px-3.5 shrink-0">
-          <div className="text-xs font-extrabold uppercase tracking-wider text-gray-500 px-3 mb-2">
+        {/* Sidebar điều hướng trái (cuộn ngang gọn trên mobile) */}
+        <aside className="w-full md:w-[260px] bg-white border-b md:border-b-0 md:border-r border-gray-300 py-3 md:py-5 px-3.5 shrink-0">
+          <div className="hidden md:block text-xs font-extrabold uppercase tracking-wider text-gray-500 px-3 mb-2">
             Chức năng quản trị
           </div>
-          <nav className="space-y-1.5">
+          <nav className="flex md:flex-col gap-1.5 overflow-x-auto pb-1 md:pb-0">
             {visibleNav.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `block px-4 py-2.5 rounded-xl text-sm transition ${
+                  `block px-4 py-2 md:py-2.5 rounded-xl text-xs sm:text-sm whitespace-nowrap transition ${
                     isActive
                       ? "bg-ptit-salmon/90 text-ptit-redDark font-bold shadow-xs"
                       : "text-ptit-red font-semibold hover:bg-ptit-pink/50"

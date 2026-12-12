@@ -1,47 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api";
+import { api, resolveMediaUrl } from "../api";
+import EventBannerCarousel from "../components/EventBannerCarousel";
 import type { Post } from "../types";
-
-interface BannerItem {
-  id: number;
-  subtitle: string;
-  title: string;
-  caption: string;
-  to: string;
-  bgClass: string;
-  titleClass: string;
-}
-
-const BANNERS: BannerItem[] = [
-  {
-    id: 0,
-    subtitle: "HỘI TRẠI TÌNH NGUYỆN 2026",
-    title: "ƯƠM NẮNG ƯƠM MƠ",
-    caption: "Hành trình kết nối trái tim sinh viên PTIT HCM",
-    to: "/events",
-    bgClass: "from-sky-400 via-sky-300 to-amber-200",
-    titleClass: "text-amber-500 drop-shadow-[0_2px_2px_rgba(255,255,255,0.9)]",
-  },
-  {
-    id: 1,
-    subtitle: "PTIT HCM • SỰ KIỆN NỔI BẬT",
-    title: "COMING SOON",
-    caption: "Are you ready for what's next?",
-    to: "/events",
-    bgClass: "from-neutral-900 via-stone-800 to-amber-900/90",
-    titleClass: "text-white tracking-wider",
-  },
-  {
-    id: 2,
-    subtitle: "TUYỂN THÀNH VIÊN GEN 21",
-    title: "THE NEXT MATCH",
-    caption: "Khám phá & gia nhập các Câu lạc bộ PTIT HCM",
-    to: "/clubs",
-    bgClass: "from-pink-400 via-rose-400 to-emerald-300",
-    titleClass: "text-white italic",
-  },
-];
 
 function formatRelativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -68,7 +29,6 @@ function getInitials(name: string): string {
 export default function HomePage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeIdx, setActiveIdx] = useState(1);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
@@ -78,107 +38,12 @@ export default function HomePage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const total = BANNERS.length;
-  const prevIdx = (activeIdx - 1 + total) % total;
-  const nextIdx = (activeIdx + 1) % total;
-
-  const goPrev = () => setActiveIdx((i) => (i - 1 + total) % total);
-  const goNext = () => setActiveIdx((i) => (i + 1) % total);
-
   return (
     <div className="space-y-6 pb-8">
-      {/* 3-Panel Center-Focused Banner Carousel full-width responsive */}
-      <section className="relative w-full px-3 sm:px-6 pt-1">
-        <div className="relative flex items-center justify-center">
-          {/* Nút mũi tên trái */}
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label="Banner trước"
-            className="absolute left-0 z-20 w-8 h-8 rounded-full bg-white/95 border border-gray-500 text-gray-800 flex items-center justify-center shadow hover:bg-ptit-pink/40 transition"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
+      {/* Banner Carousel động lấy từ các Sự kiện đã đăng tải */}
+      <EventBannerCarousel />
 
-          {/* Left peek banner */}
-          <button
-            type="button"
-            onClick={goPrev}
-            className={`hidden md:flex flex-col items-center justify-center text-center w-[32%] h-[165px] lg:h-[195px] rounded-xl bg-gradient-to-r ${BANNERS[prevIdx].bgClass} p-5 shadow-sm hover:opacity-95 transition -mr-4 z-0`}
-          >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-              {BANNERS[prevIdx].subtitle}
-            </span>
-            <span className={`text-xl lg:text-2xl font-black mt-1 leading-tight ${BANNERS[prevIdx].titleClass}`}>
-              {BANNERS[prevIdx].title}
-            </span>
-          </button>
-
-          {/* Center elevated hero banner */}
-          <Link
-            to={BANNERS[activeIdx].to}
-            className={`relative z-10 w-full md:w-[42%] h-[195px] lg:h-[235px] rounded-xl bg-gradient-to-br ${BANNERS[activeIdx].bgClass} p-6 flex flex-col items-center justify-center text-center shadow-xl overflow-hidden group`}
-          >
-            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-widest text-white/85">
-              {BANNERS[activeIdx].subtitle}
-            </span>
-            <h2
-              className={`text-3xl sm:text-4xl lg:text-5xl font-black mt-1.5 leading-none group-hover:scale-105 transition-transform ${BANNERS[activeIdx].titleClass}`}
-            >
-              {BANNERS[activeIdx].title}
-            </h2>
-            <p className="text-xs sm:text-sm text-white/85 mt-2 max-w-[320px]">{BANNERS[activeIdx].caption}</p>
-
-            {/* Indicator dots phía dưới trung tâm banner */}
-            <div
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1.5"
-              onClick={(e) => e.preventDefault()}
-            >
-              {BANNERS.map((b, i) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  aria-label={`Slide ${i + 1}`}
-                  onClick={() => setActiveIdx(i)}
-                  className={`h-1.5 rounded-full transition-all ${
-                    activeIdx === i ? "w-7 bg-gray-200" : "w-1.5 bg-white/75 hover:bg-white"
-                  }`}
-                />
-              ))}
-            </div>
-          </Link>
-
-          {/* Right peek banner */}
-          <button
-            type="button"
-            onClick={goNext}
-            className={`hidden md:flex flex-col items-center justify-center text-center w-[32%] h-[165px] lg:h-[195px] rounded-xl bg-gradient-to-r ${BANNERS[nextIdx].bgClass} p-5 shadow-sm hover:opacity-95 transition -ml-4 z-0`}
-          >
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/90">
-              {BANNERS[nextIdx].subtitle}
-            </span>
-            <span className={`text-xl lg:text-2xl font-black mt-1 leading-tight ${BANNERS[nextIdx].titleClass}`}>
-              {BANNERS[nextIdx].title}
-            </span>
-          </button>
-
-          {/* Nút mũi tên phải */}
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label="Banner tiếp theo"
-            className="absolute right-0 z-20 w-8 h-8 rounded-full bg-white/95 border border-gray-500 text-gray-800 flex items-center justify-center shadow hover:bg-ptit-pink/40 transition"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-        </div>
-      </section>
-
-      {/* Bảng tin bài đăng từ các Câu lạc bộ (dạng Facebook feed nền xám #EFEFEF giống mẫu) */}
+      {/* Bảng tin bài đăng từ các Câu lạc bộ */}
       <section className="space-y-6">
         {loading ? (
           <div className="bg-ptit-gray rounded-sm p-8 text-center text-gray-500 text-sm">
@@ -192,10 +57,10 @@ export default function HomePage() {
           posts.map((p) => {
             const isOpen = !!expanded[p.ma_bai_dang];
             const hasMore = (p.noi_dung || "").length > 90;
+            const coverSrc = resolveMediaUrl(p.anh_bia_url);
 
             return (
               <article key={p.ma_bai_dang} className="bg-ptit-gray overflow-hidden">
-                {/* Header bài đăng: Avatar tròn CLB + Tên CLB in hoa đậm + Thời gian & icon địa cầu */}
                 <div className="px-6 pt-5 pb-3 flex items-center gap-3.5">
                   <Link
                     to={p.ten_clb ? `/clubs?q=${encodeURIComponent(p.ten_clb)}` : "/clubs"}
@@ -221,7 +86,6 @@ export default function HomePage() {
                   </div>
                 </div>
 
-                {/* Dòng tiêu đề + nội dung mở rộng "Xem thêm" */}
                 <div className="px-6 pb-4 text-[15px] sm:text-[16px] text-gray-900 leading-relaxed">
                   <span className="font-semibold">{p.tieu_de}</span>
                   {p.noi_dung && (
@@ -249,11 +113,10 @@ export default function HomePage() {
                   )}
                 </div>
 
-                {/* Khu vực ảnh bìa do CLB đăng tải */}
-                {p.anh_bia_url ? (
+                {coverSrc ? (
                   <div className="w-full bg-white">
                     <img
-                      src={p.anh_bia_url}
+                      src={coverSrc}
                       alt={p.tieu_de}
                       className="w-full max-h-[460px] object-cover block"
                     />
@@ -265,7 +128,7 @@ export default function HomePage() {
                       <circle cx="8.5" cy="10" r="1.5" />
                       <path strokeLinecap="round" strokeLinejoin="round" d="M21 15l-5-5-6 6-3-3-4 4" />
                     </svg>
-                    <span>Hình ảnh hoạt động do {p.ten_clb} đăng tải</span>
+                    <span>Hình ảnh hoạt động do {p.ten_clb || "CLB"} đăng tải</span>
                   </div>
                 )}
               </article>

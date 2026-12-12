@@ -296,11 +296,22 @@ export default function EvidencesPage() {
             className="bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-3.5 bg-ptit-red text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-ptit-red text-white flex items-center justify-between gap-3">
               <div className="font-bold text-sm truncate">{previewItem.ten_tap_tin || "Xem minh chứng"}</div>
-              <button type="button" onClick={() => setPreviewItem(null)} className="font-bold text-lg">
-                ✕
-              </button>
+              <div className="flex items-center gap-3 shrink-0">
+                <a
+                  href={resolveMediaUrl(previewItem.duong_dan_tap_tin) || "#"}
+                  download={previewItem.ten_tap_tin || "minh_chung"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="bg-white/20 hover:bg-white/30 text-white text-xs font-bold px-3 py-1 rounded-full transition"
+                >
+                  ⬇ Tải xuống
+                </a>
+                <button type="button" onClick={() => setPreviewItem(null)} className="font-bold text-lg">
+                  ✕
+                </button>
+              </div>
             </div>
             <div className="flex-1 overflow-auto p-4 bg-gray-100 flex items-center justify-center min-h-[400px]">
               {previewItem.duong_dan_tap_tin.toLowerCase().endsWith(".pdf") ? (
