@@ -41,10 +41,17 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     ctx = get_user_context(db, user)
     if payload.expected_role and ctx["vai_tro"] != payload.expected_role:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Tài khoản này không thuộc vai trò bạn đã chọn. Vui lòng chọn đúng vai trò.",
+        # Hỗ trợ kiêm nhiệm: BCN_CLB / BCH_LCD có hồ sơ sinh viên vẫn được đăng nhập bằng vai trò SINH_VIEN
+        is_dual_student = (
+            payload.expected_role == "SINH_VIEN"
+            and ctx["vai_tro"] in ("BCN_CLB", "BCH_LCD")
+            and ctx["ma_sinh_vien"] is not None
         )
+        if not is_dual_student:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản này không thuộc vai trò bạn đã chọn. Vui lòng chọn đúng vai trò.",
+            )
 
     token = create_access_token({"sub": str(user.ma_tai_khoan), "role": ctx["vai_tro"]})
     return TokenResponse(access_token=token, **ctx)

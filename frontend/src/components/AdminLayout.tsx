@@ -1,7 +1,8 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { ROLE_LABELS } from "../utils/labels";
 import ptitLogo from "../assets/logo-ptit.png";
+import NotificationBell from "./NotificationBell";
 
 interface AdminNavItem {
   to: string;
@@ -39,7 +40,7 @@ const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     to: "/admin/system",
-    label: "Quản trị Hệ thống (Ngày 6)",
+    label: "Quản trị Hệ thống & Dashboard",
     roles: ["ADMIN_DOAN"],
   },
 ];
@@ -69,7 +70,16 @@ export default function AdminLayout() {
           </div>
         </div>
 
-        <div className="flex items-center gap-4 shrink-0">
+        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+          {user?.ma_sinh_vien && (role === "BCN_CLB" || role === "BCH_LCD") && (
+            <Link
+              to="/"
+              className="hidden sm:inline-block bg-white text-ptit-red hover:bg-ptit-pink text-xs font-extrabold px-3.5 py-1.5 rounded-full transition"
+            >
+              Cổng Sinh viên
+            </Link>
+          )}
+          <NotificationBell tone="dark" />
           <div className="text-right hidden sm:block leading-tight">
             <div className="text-sm font-bold">{user?.ho_ten || user?.ten_dang_nhap}</div>
             <div className="text-xs text-white/85">{ROLE_LABELS[role] || role}</div>

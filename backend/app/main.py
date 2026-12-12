@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.models import models  # noqa: F401
-from app.routers import attendance, auth, clubs, events, evidences, home, students, training_scores, uploads
+from app.routers import admin, attendance, auth, clubs, events, evidences, home, notifications, students, training_scores, uploads
 
 app = FastAPI(title=settings.app_name)
 
@@ -55,6 +55,8 @@ app.include_router(events.router)
 app.include_router(attendance.router)
 app.include_router(evidences.router)
 app.include_router(training_scores.router)
+app.include_router(notifications.router)
+app.include_router(admin.router)
 app.include_router(uploads.router)
 
 

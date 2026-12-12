@@ -12,12 +12,12 @@ import EventDetailPage from "./pages/EventDetailPage";
 import ProfilePage from "./pages/ProfilePage";
 import TrainingScorePage from "./pages/TrainingScorePage";
 import EvidencesPage from "./pages/EvidencesPage";
-import PlaceholderPage from "./pages/PlaceholderPage";
 import AdminEventsPage from "./pages/AdminEventsPage";
 import AdminClubInfoPage from "./pages/AdminClubInfoPage";
 import AdminAttendancePage from "./pages/AdminAttendancePage";
 import AdminMembersPage from "./pages/AdminMembersPage";
 import AdminTrainingScoresPage from "./pages/AdminTrainingScoresPage";
+import AdminSystemPage from "./pages/AdminSystemPage";
 
 function RoleRedirect() {
   const { user, loading } = useAuth();
@@ -32,8 +32,8 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/redirect" element={<RoleRedirect />} />
 
-      {/* Cổng Sinh viên */}
-      <Route element={<ProtectedRoute roles={["SINH_VIEN"]} />}>
+      {/* Cổng Sinh viên (cho phép cả BCN CLB / BCH LCĐ kiêm nhiệm truy cập) */}
+      <Route element={<ProtectedRoute roles={["SINH_VIEN", "BCN_CLB", "BCH_LCD"]} />}>
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/clubs" element={<ClubsPage />} />
@@ -54,10 +54,7 @@ export default function App() {
           <Route path="attendance" element={<AdminAttendancePage />} />
           <Route path="members" element={<AdminMembersPage />} />
           <Route path="training-scores" element={<AdminTrainingScoresPage />} />
-          <Route
-            path="system"
-            element={<PlaceholderPage title="Quản trị Hệ thống" note="Cấu hình khung ĐRL 100đ, quản lý tài khoản & nhật ký hệ thống sẽ triển khai Ngày 6." />}
-          />
+          <Route path="system" element={<AdminSystemPage />} />
         </Route>
       </Route>
 

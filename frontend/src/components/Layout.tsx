@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { ROLE_LABELS } from "../utils/labels";
 import ptitLogo from "../assets/logo-ptit.png";
+import NotificationBell from "./NotificationBell";
 
 const nav = [
   { to: "/", label: "Trang chủ" },
@@ -66,38 +67,36 @@ export default function Layout() {
                   className="w-full border border-gray-500 rounded-xl pl-9 pr-4 py-1.5 text-[13px] text-gray-800 placeholder:text-gray-500 focus:outline-none focus:border-ptit-red"
                 />
               </form>
-              <Link
-                to="/profile?tab=notifications"
-                title="Thông báo"
-                className="p-1.5 text-gray-700 hover:text-ptit-red transition"
-              >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M15 17h5l-1.4-1.4A2 2 0 0118 14.17V11a6 6 0 10-12 0v3.17a2 2 0 01-.6 1.43L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
-                  />
-                </svg>
-              </Link>
+              <NotificationBell tone="light" />
             </div>
 
-            {/* Thông tin sinh viên (nhấn để vào Hồ sơ cá nhân) */}
-            <Link to="/profile" className="flex items-center gap-3 shrink-0 group">
-              <div className="w-11 h-11 rounded-full bg-[#DCEEFF] text-[#9BC5EB] flex items-center justify-center overflow-hidden shrink-0">
-                <svg className="w-8 h-8 translate-y-1" fill="currentColor" viewBox="0 0 24 24">
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
-                </svg>
-              </div>
-              <div className="text-center sm:text-left leading-tight">
-                <div className="text-[15px] sm:text-[16px] font-bold text-gray-900 group-hover:text-ptit-red transition">
-                  {user?.mssv || user?.ten_dang_nhap}
+            {/* Thông tin sinh viên (nhấn để vào Hồ sơ cá nhân) + nút chuyển nhanh Cổng Quản trị nếu kiêm nhiệm */}
+            <div className="flex items-center gap-3 shrink-0">
+              {(user?.vai_tro === "BCN_CLB" || user?.vai_tro === "BCH_LCD") && (
+                <Link
+                  to="/admin"
+                  className="hidden sm:inline-block bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-3.5 py-1.5 rounded-full transition"
+                >
+                  Cổng Quản trị
+                </Link>
+              )}
+              <Link to="/profile" className="flex items-center gap-3 group">
+                <div className="w-11 h-11 rounded-full bg-[#DCEEFF] text-[#9BC5EB] flex items-center justify-center overflow-hidden shrink-0">
+                  <svg className="w-8 h-8 translate-y-1" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" />
+                  </svg>
                 </div>
-                <div className="text-[12px] text-gray-700 mt-0.5">
-                  {user?.ho_ten || (user?.vai_tro ? ROLE_LABELS[user.vai_tro] : "")}
+                <div className="text-center sm:text-left leading-tight">
+                  <div className="text-[15px] sm:text-[16px] font-bold text-gray-900 group-hover:text-ptit-red transition">
+                    {user?.mssv || user?.ten_dang_nhap}
+                  </div>
+                  <div className="text-[12px] text-gray-700 mt-0.5">
+                    {user?.ho_ten || (user?.vai_tro ? ROLE_LABELS[user.vai_tro] : "")}
+                  </div>
                 </div>
-              </div>
-            </Link>
+              </Link>
+            </div>
           </div>
         </div>
 

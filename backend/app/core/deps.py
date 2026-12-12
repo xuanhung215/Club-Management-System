@@ -36,11 +36,16 @@ def get_current_user(
 
 
 def require_roles(*roles: str):
-    def checker(user: TaiKhoan = Depends(get_current_user)) -> TaiKhoan:
+    def checker(user: TaiKhoan = Depends(get_current_user), db: Session = Depends(get_db)) -> TaiKhoan:
         role = user.vai_tro.ten_vai_tro if user.vai_tro else None
-        if role not in roles:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập")
-        return user
+        if role in roles:
+            return user
+        # Hỗ trợ kiêm nhiệm: BCN_CLB / BCH_LCD có hồ sơ sinh viên vẫn được dùng chức năng cổng Sinh viên
+        if "SINH_VIEN" in roles and role in ("BCN_CLB", "BCH_LCD"):
+            has_sv = db.query(SinhVien.ma_sinh_vien).filter(SinhVien.ma_tai_khoan == user.ma_tai_khoan).first()
+            if has_sv:
+                return user
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền truy cập")
 
     return checker
 

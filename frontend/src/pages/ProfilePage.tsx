@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { api, resolveMediaUrl } from "../api";
 import { useAuth } from "../auth";
 import type { MyEventTicket, ReviewRequest, StudentMe } from "../types";
+import type { NotificationItem } from "../components/NotificationBell";
 import { formatStatus, getErrorMessage } from "../utils/labels";
 
 type Section = "info" | "review" | "my-events" | "notifications" | "security";
@@ -109,11 +110,15 @@ export default function ProfilePage() {
     w.document.close();
   };
 
+  // Thông báo in-app
+  const [notifs, setNotifs] = useState<NotificationItem[]>([]);
+
   const load = async () => {
-    const [meRes, rrRes, evRes] = await Promise.all([
+    const [meRes, rrRes, evRes, notifRes] = await Promise.all([
       api.get<StudentMe>("/students/me"),
       api.get<ReviewRequest[]>("/students/me/review-requests"),
       api.get<MyEventTicket[]>("/students/me/events"),
+      api.get<{ unread_count: number; items: NotificationItem[] }>("/notifications/me"),
     ]);
     setMe(meRes.data);
     setForm({
@@ -123,6 +128,7 @@ export default function ProfilePage() {
     });
     setRequests(rrRes.data);
     setMyEvents(evRes.data);
+    setNotifs(notifRes.data.items);
   };
 
   useEffect(() => {
@@ -722,14 +728,55 @@ export default function ProfilePage() {
                 </div>
               )}
 
-              {/* Mục 4: Thông báo */}
+              {/* Mục 4: Thông báo in-app thật */}
               {section === "notifications" && (
                 <div className="space-y-4">
-                  <h1 className="text-2xl font-extrabold text-ptit-red uppercase">THÔNG BÁO</h1>
-                  <div className="bg-white border border-gray-300 rounded-2xl p-6 shadow-sm">
-                    <p className="text-sm text-gray-700">
-                      Hộp thư thông báo sự kiện, kết quả xét duyệt và cập nhật điểm rèn luyện sẽ được hoàn thiện ở <strong>Ngày 6</strong>.
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h1 className="text-2xl font-extrabold text-ptit-red uppercase">THÔNG BÁO ({notifs.length})</h1>
+                    {notifs.some((n) => !n.da_doc) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await api.post("/notifications/read-all");
+                          setNotifs((p) => p.map((x) => ({ ...x, da_doc: true })));
+                        }}
+                        className="text-xs font-bold text-ptit-red hover:underline"
+                      >
+                        Đánh dấu tất cả đã đọc
+                      </button>
+                    )}
+                  </div>
+                  <div className="bg-white border border-gray-300 rounded-2xl overflow-hidden shadow-sm divide-y divide-gray-200">
+                    {notifs.length === 0 ? (
+                      <div className="p-8 text-center text-sm text-gray-500">Bạn chưa có thông báo nào.</div>
+                    ) : (
+                      notifs.map((n) => (
+                        <div
+                          key={n.ma_thong_bao}
+                          onClick={async () => {
+                            if (!n.da_doc) {
+                              await api.post(`/notifications/${n.ma_thong_bao}/read`);
+                              setNotifs((p) =>
+                                p.map((x) => (x.ma_thong_bao === n.ma_thong_bao ? { ...x, da_doc: true } : x))
+                              );
+                            }
+                          }}
+                          className={`p-4 cursor-pointer transition ${
+                            n.da_doc ? "bg-white hover:bg-gray-50" : "bg-ptit-pink/35 hover:bg-ptit-pink/50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-sm ${n.da_doc ? "font-semibold text-gray-800" : "font-extrabold text-ptit-redDark"}`}>
+                              {n.tieu_de}
+                            </span>
+                            <span className="text-xs text-gray-400 shrink-0">
+                              {new Date(n.thoi_diem_tao).toLocaleString("vi-VN")}
+                            </span>
+                          </div>
+                          {n.noi_dung && <p className="text-xs sm:text-sm text-gray-600 mt-1">{n.noi_dung}</p>}
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               )}

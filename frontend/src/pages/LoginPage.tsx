@@ -33,7 +33,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const u = await login(identifier.trim(), password, role);
-      if (u.vai_tro === "SINH_VIEN") navigate("/");
+      if (role === "SINH_VIEN" || u.vai_tro === "SINH_VIEN") navigate("/");
       else navigate("/admin");
     } catch (err: unknown) {
       setError(getErrorMessage(err, "Đăng nhập thất bại"));
