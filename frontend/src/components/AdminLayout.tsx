@@ -24,6 +24,11 @@ const ADMIN_NAV: AdminNavItem[] = [
     roles: ["BCN_CLB"],
   },
   {
+    to: "/admin/posts",
+    label: "Quản lý Bài đăng",
+    roles: ["BCN_CLB", "BCH_LCD"],
+  },
+  {
     to: "/admin/attendance",
     label: "Quét QR Điểm danh",
     roles: ["BCN_CLB", "BCH_LCD", "ADMIN_DOAN"],

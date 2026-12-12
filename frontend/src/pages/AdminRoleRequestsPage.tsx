@@ -25,7 +25,7 @@ interface RoleRequestItem {
 interface RoleOptions {
   clubs: { ma_clb: number; ten: string }[];
   chi_doans: { ma_chi_doan: number; ten: string; ma_bi_thu: number | null }[];
-  candidates: { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null; has_sv: boolean }[];
+  candidates: { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null; has_sv: boolean; ma_chi_doan: number | null }[];
 }
 
 export default function AdminRoleRequestsPage() {
@@ -141,7 +141,11 @@ export default function AdminRoleRequestsPage() {
 
   const filtered = filter === "ALL" ? items : items.filter((x) => x.trang_thai === filter);
   const pendingCount = items.filter((x) => x.trang_thai === "CHO_DUYET").length;
-  const candidatePool = (options?.candidates || []).filter((c) => (hoType === "CLB" ? c.has_sv : true));
+  const candidatePool = (options?.candidates || []).filter((c) => {
+    if (hoType === "CLB") return c.has_sv;
+    if (hoUnitId) return c.ma_chi_doan === Number(hoUnitId);
+    return true;
+  });
 
   return (
     <div className="space-y-6">

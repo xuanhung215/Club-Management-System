@@ -297,6 +297,7 @@ def get_role_request_options(
                 "ho_ten": sv.ho_ten if sv else a.ten_dang_nhap,
                 "mssv": sv.mssv if sv else None,
                 "has_sv": sv is not None,
+                "ma_chi_doan": sv.ma_chi_doan if sv else None,
             }
         )
 
@@ -364,7 +365,14 @@ def create_role_request(
         if not cd:
             raise HTTPException(status_code=404, detail="Không tìm thấy Chi đoàn")
         if role == "BCH_LCD" and target_acc_id != user.ma_tai_khoan and cd.ma_chi_doan not in (ctx["ma_chi_doan_list"] or []):
-            raise HTTPException(status_code=403, detail="Bạn chỉ được đề nghị bàn giao Chi đoàn mình đang phụ trách")
+            raise HTTPException(status_code=403, detail="Bạn chỉ được đề nghị bàn giao Liên Chi đoàn mình đang phụ trách")
+        if role == "BCH_LCD" and target_acc_id != user.ma_tai_khoan:
+            target_sv_chk = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == target_acc_id).first()
+            if not target_sv_chk or target_sv_chk.ma_chi_doan != cd.ma_chi_doan:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Chỉ được bàn giao Bí thư cho tài khoản sinh viên thuộc quản lý của {cd.ten}",
+                )
         if role == "SINH_VIEN" and target_acc_id != user.ma_tai_khoan:
             raise HTTPException(status_code=403, detail="Sinh viên chỉ có thể gửi yêu cầu xác nhận chức vụ cho chính mình")
         dup = (

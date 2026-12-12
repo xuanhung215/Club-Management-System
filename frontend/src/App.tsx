@@ -17,6 +17,7 @@ const TrainingScorePage = lazy(() => import("./pages/TrainingScorePage"));
 const EvidencesPage = lazy(() => import("./pages/EvidencesPage"));
 const AdminEventsPage = lazy(() => import("./pages/AdminEventsPage"));
 const AdminClubInfoPage = lazy(() => import("./pages/AdminClubInfoPage"));
+const AdminPostsPage = lazy(() => import("./pages/AdminPostsPage"));
 const AdminAttendancePage = lazy(() => import("./pages/AdminAttendancePage"));
 const AdminMembersPage = lazy(() => import("./pages/AdminMembersPage"));
 const AdminTrainingScoresPage = lazy(() => import("./pages/AdminTrainingScoresPage"));
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminEventsPage />} />
             <Route path="club" element={<AdminClubInfoPage />} />
+            <Route path="posts" element={<AdminPostsPage />} />
             <Route path="attendance" element={<AdminAttendancePage />} />
             <Route path="members" element={<AdminMembersPage />} />
             <Route path="training-scores" element={<AdminTrainingScoresPage />} />

@@ -292,8 +292,10 @@ def list_accounts(
 
     sv_by_acc = {s.ma_tai_khoan: s for s in db.query(SinhVien).filter(SinhVien.ma_tai_khoan.isnot(None)).all()}
     clubs_map = {c.ma_clb: c.ten for c in db.query(CauLacBo).all()}
+    all_cds = db.query(ChiDoan).all()
+    cd_map = {cd.ma_chi_doan: cd.ten for cd in all_cds}
     cd_by_bi_thu: dict[int, list[str]] = {}
-    for cd in db.query(ChiDoan).all():
+    for cd in all_cds:
         if cd.ma_bi_thu:
             cd_by_bi_thu.setdefault(cd.ma_bi_thu, []).append(cd.ten)
 
@@ -328,6 +330,8 @@ def list_accounts(
                 "email": sv.email if (sv and sv.email) else a.email,
                 "ma_clb": club_pair[0] if club_pair else None,
                 "ten_clb": club_pair[1] if club_pair else None,
+                "ma_chi_doan": sv.ma_chi_doan if sv else None,
+                "ten_chi_doan": cd_map.get(sv.ma_chi_doan) if (sv and sv.ma_chi_doan) else None,
                 "chi_doan_phu_trach": cd_by_bi_thu.get(a.ma_tai_khoan, []),
             }
         )
@@ -453,10 +457,17 @@ def update_account(
             changes.append(f"gán CLB #{payload.ma_clb}")
 
     if payload.ma_chi_doan is not None:
-        cd = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == payload.ma_chi_doan).first()
-        if cd:
-            cd.ma_bi_thu = acc.ma_tai_khoan
-            changes.append(f"phụ trách Chi đoàn {cd.ten}")
+        sv = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == acc.ma_tai_khoan).first()
+        if sv:
+            sv.ma_chi_doan = payload.ma_chi_doan if payload.ma_chi_doan > 0 else None
+            cd_sv = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == sv.ma_chi_doan).first() if sv.ma_chi_doan else None
+            changes.append(f"thuộc LCĐ {cd_sv.ten}" if cd_sv else "bỏ gán LCĐ")
+        cur_role = db.query(VaiTro).filter(VaiTro.ma_vai_tro == acc.ma_vai_tro).first()
+        if cur_role and cur_role.ten_vai_tro == "BCH_LCD" and payload.ma_chi_doan > 0:
+            cd = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == payload.ma_chi_doan).first()
+            if cd:
+                cd.ma_bi_thu = acc.ma_tai_khoan
+                changes.append(f"phụ trách {cd.ten}")
 
     db.add(
         AuditLog(

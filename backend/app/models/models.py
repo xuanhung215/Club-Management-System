@@ -266,7 +266,8 @@ class YeuCauHoSo(Base):
 class BaiDangCLB(Base):
     __tablename__ = "bai_dang_clb"
     ma_bai_dang: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    ma_clb: Mapped[int] = mapped_column(ForeignKey("cau_lac_bo.ma_clb"), nullable=False, index=True)
+    ma_clb: Mapped[int | None] = mapped_column(ForeignKey("cau_lac_bo.ma_clb"), index=True)
+    ma_chi_doan: Mapped[int | None] = mapped_column(ForeignKey("chi_doan.ma_chi_doan"), index=True)
     ma_nguoi_tao: Mapped[int] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), nullable=False, index=True)
     tieu_de: Mapped[str] = mapped_column(String(255), nullable=False)
     noi_dung: Mapped[str | None] = mapped_column(Text)

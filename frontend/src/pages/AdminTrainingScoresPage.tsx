@@ -37,7 +37,7 @@ export default function AdminTrainingScoresPage() {
   // Modal đề nghị bàn giao Bí thư LCĐ (gửi lên BCH Đoàn Học viện duyệt)
   const [handoverOpen, setHandoverOpen] = useState(false);
   const [handoverCandidates, setHandoverCandidates] = useState<
-    { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null }[]
+    { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null; ma_chi_doan: number | null }[]
   >([]);
   const [handoverClassId, setHandoverClassId] = useState("");
   const [handoverTargetAcc, setHandoverTargetAcc] = useState("");
@@ -243,9 +243,9 @@ export default function AdminTrainingScoresPage() {
     setHandoverOpen(true);
     if (handoverCandidates.length === 0) {
       api
-        .get<{ candidates: { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null }[] }>(
-          "/role-requests/options"
-        )
+        .get<{
+          candidates: { ma_tai_khoan: number; ten_dang_nhap: string; ho_ten: string; mssv: string | null; ma_chi_doan: number | null }[];
+        }>("/role-requests/options")
         .then((r) => setHandoverCandidates(r.data.candidates.filter((c) => c.ma_tai_khoan !== user?.ma_tai_khoan)))
         .catch(() => {});
     }
@@ -282,14 +282,14 @@ export default function AdminTrainingScoresPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-ptit-red uppercase">
             {isDoan
-              ? "Xét duyệt & Chốt ĐRL Toàn trường (Theo Lớp)"
-              : "Thẩm định ĐRL & Minh chứng Theo Lớp (BCH LCĐ)"}
+              ? "Xét duyệt & Chốt ĐRL Toàn trường (Theo Liên Chi đoàn)"
+              : "Thẩm định ĐRL & Minh chứng (Liên Chi đoàn)"}
           </h1>
           <p className="text-sm text-gray-600 mt-0.5">
             {kyInfo ? `Kỳ đang mở: ${kyInfo.ten} • ` : ""}
             {isDoan
-              ? "Tiếp nhận danh sách từng lớp do BCH LCĐ chuyển lên để thẩm định và chốt chính thức."
-              : "Duyệt hết toàn bộ sinh viên trong từng lớp rồi bấm chuyển danh sách lớp lên BCH Đoàn Học viện để chốt chính thức."}
+              ? "Tiếp nhận danh sách sinh viên của từng Liên Chi đoàn (LCĐ) chuyển lên để thẩm định và chốt chính thức."
+              : "Duyệt hết toàn bộ sinh viên thuộc Liên Chi đoàn mình phụ trách rồi bấm chuyển danh sách lên BCH Đoàn Học viện."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -321,7 +321,7 @@ export default function AdminTrainingScoresPage() {
       <div className="bg-white border border-gray-300 rounded-2xl p-4 shadow-sm space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs font-extrabold uppercase text-gray-600">
-            1. Chọn Lớp / Chi đoàn ({classes.length})
+            1. Chọn Liên Chi đoàn ({classes.length})
           </div>
           {activeClass && !isDoan && (
             <button
@@ -330,7 +330,7 @@ export default function AdminTrainingScoresPage() {
               onClick={() => submitClassToDoan(activeClass)}
               className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs sm:text-sm font-bold px-5 py-2 rounded-full shadow-xs transition disabled:opacity-45 disabled:cursor-not-allowed"
             >
-              Chuyển lớp {activeClass.ten} lên Đoàn Học viện ({activeClass.lcd_approved_count}/{activeClass.total_students})
+              Chuyển {activeClass.ten} lên Đoàn Học viện ({activeClass.lcd_approved_count}/{activeClass.total_students})
             </button>
           )}
           {activeClass && isDoan && activeClass.ready_to_finalize && (
@@ -340,7 +340,7 @@ export default function AdminTrainingScoresPage() {
               onClick={() => finalizeWholeClass(activeClass)}
               className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs sm:text-sm font-bold px-5 py-2 rounded-full shadow-xs transition disabled:opacity-50"
             >
-              ✓ Chốt chính thức cả lớp {activeClass.ten} ({activeClass.cho_doan_count} SV)
+              ✓ Chốt chính thức {activeClass.ten} ({activeClass.cho_doan_count} SV)
             </button>
           )}
         </div>
@@ -795,11 +795,14 @@ export default function AdminTrainingScoresPage() {
             </p>
             <form onSubmit={submitLcdHandover} className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Chi đoàn bàn giao</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Liên Chi đoàn bàn giao</label>
                 <select
                   required
                   value={handoverClassId}
-                  onChange={(e) => setHandoverClassId(e.target.value)}
+                  onChange={(e) => {
+                    setHandoverClassId(e.target.value);
+                    setHandoverTargetAcc("");
+                  }}
                   className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
                 >
                   {classes.map((c) => (
@@ -810,19 +813,23 @@ export default function AdminTrainingScoresPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Tài khoản Bí thư mới</label>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Tài khoản Bí thư mới (chỉ SV thuộc LCĐ này)
+                </label>
                 <select
                   required
                   value={handoverTargetAcc}
                   onChange={(e) => setHandoverTargetAcc(e.target.value)}
                   className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
                 >
-                  <option value="">-- Chọn tài khoản sinh viên --</option>
-                  {handoverCandidates.map((c) => (
-                    <option key={c.ma_tai_khoan} value={c.ma_tai_khoan}>
-                      {c.ho_ten} {c.mssv ? `(${c.mssv})` : `(@${c.ten_dang_nhap})`}
-                    </option>
-                  ))}
+                  <option value="">-- Chọn tài khoản sinh viên thuộc LCĐ --</option>
+                  {handoverCandidates
+                    .filter((c) => c.ma_chi_doan === Number(handoverClassId))
+                    .map((c) => (
+                      <option key={c.ma_tai_khoan} value={c.ma_tai_khoan}>
+                        {c.ho_ten} {c.mssv ? `(${c.mssv})` : `(@${c.ten_dang_nhap})`}
+                      </option>
+                    ))}
                 </select>
               </div>
               <div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
-import { CLUB_CATEGORY_LABELS, formatStatus, getErrorMessage, ROLE_LABELS } from "../utils/labels";
+import { formatStatus, getErrorMessage, ROLE_LABELS } from "../utils/labels";
 
 type Tab = "dashboard" | "terms" | "accounts" | "units" | "audit";
 
@@ -37,6 +37,8 @@ interface AccountRow {
   email?: string | null;
   ma_clb?: number | null;
   ten_clb?: string | null;
+  ma_chi_doan?: number | null;
+  ten_chi_doan?: string | null;
   chi_doan_phu_trach: string[];
 }
 
@@ -93,10 +95,10 @@ export default function AdminSystemPage() {
     ma_chi_doan: "",
     ma_clb: "",
   });
-  // Units
+  // Units (chỉ hiển thị & tìm kiếm)
   const [units, setUnits] = useState<UnitsData>({ clubs: [], chi_doans: [] });
-  const [newClub, setNewClub] = useState({ ten: "", loai_hinh: "HOC_THUAT", slogan: "" });
-  const [newCd, setNewCd] = useState({ ten: "", nam_hoc: "2026-2027", ma_bi_thu: "" });
+  const [clubSearch, setClubSearch] = useState("");
+  const [lcdSearch, setLcdSearch] = useState("");
   // Audit logs
   const [logs, setLogs] = useState<AuditRow[]>([]);
   const [logSearch, setLogSearch] = useState("");
@@ -227,39 +229,18 @@ export default function AdminSystemPage() {
     }
   };
 
-  const handleCreateClub = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const changeAccountLcd = async (a: AccountRow, maChiDoanStr: string) => {
     setBusy(true);
     setMsg("");
     setErr("");
     try {
-      const res = await api.post<{ message: string }>("/admin/clubs", newClub);
-      setMsg(res.data.message);
-      setNewClub({ ten: "", loai_hinh: "HOC_THUAT", slogan: "" });
-      loadUnits();
-    } catch (e: unknown) {
-      setErr(getErrorMessage(e, "Thêm CLB thất bại."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleCreateCd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setMsg("");
-    setErr("");
-    try {
-      const res = await api.post<{ message: string }>("/admin/chi-doans", {
-        ten: newCd.ten.trim(),
-        nam_hoc: newCd.nam_hoc.trim(),
-        ma_bi_thu: newCd.ma_bi_thu ? Number(newCd.ma_bi_thu) : null,
+      const res = await api.put<{ message: string }>(`/admin/accounts/${a.ma_tai_khoan}`, {
+        ma_chi_doan: maChiDoanStr ? Number(maChiDoanStr) : 0,
       });
       setMsg(res.data.message);
-      setNewCd({ ten: "", nam_hoc: "2026-2027", ma_bi_thu: "" });
-      loadUnits();
+      loadAccounts(accSearch);
     } catch (e: unknown) {
-      setErr(getErrorMessage(e, "Thêm Chi đoàn thất bại."));
+      setErr(getErrorMessage(e, "Cập nhật Liên Chi đoàn thất bại."));
     } finally {
       setBusy(false);
     }
@@ -269,11 +250,21 @@ export default function AdminSystemPage() {
     { key: "dashboard", label: "Dashboard Toàn trường" },
     { key: "terms", label: "Kỳ & Khung ĐRL (100đ)" },
     { key: "accounts", label: "Tài khoản & Phân quyền" },
-    { key: "units", label: "CLB & Chi đoàn" },
+    { key: "units", label: "CLB & Liên Chi đoàn" },
     { key: "audit", label: "Nhật ký Hệ thống" },
   ];
 
-  const bchAccounts = accounts.filter((a) => a.vai_tro === "BCH_LCD");
+  const filteredClubs = units.clubs.filter((c) => {
+    const kw = clubSearch.trim().toLowerCase();
+    if (!kw) return true;
+    return `${c.ten} ${c.loai_hinh || ""}`.toLowerCase().includes(kw);
+  });
+
+  const filteredLcds = units.chi_doans.filter((cd) => {
+    const kw = lcdSearch.trim().toLowerCase();
+    if (!kw) return true;
+    return `${cd.ten} ${cd.nam_hoc} ${cd.ten_bi_thu || ""}`.toLowerCase().includes(kw);
+  });
 
   return (
     <div className="space-y-5">
@@ -509,12 +500,19 @@ export default function AdminSystemPage() {
                 placeholder="MSSV (VD: N24DCPT020)"
                 className="border border-gray-400 rounded-xl px-3 py-2 text-xs"
               />
+              <input
+                type="email"
+                value={newAcc.email}
+                onChange={(e) => setNewAcc({ ...newAcc, email: e.target.value })}
+                placeholder="Email (VD: ...@gmail.com)"
+                className="border border-gray-400 rounded-xl px-3 py-2 text-xs"
+              />
               <select
                 value={newAcc.ma_chi_doan}
                 onChange={(e) => setNewAcc({ ...newAcc, ma_chi_doan: e.target.value })}
                 className="border border-gray-400 rounded-xl px-3 py-2 text-xs bg-white"
               >
-                <option value="">-- Chi đoàn (tùy chọn) --</option>
+                <option value="">-- Liên Chi đoàn (LCĐ) --</option>
                 {units.chi_doans.map((cd) => (
                   <option key={cd.ma_chi_doan} value={cd.ma_chi_doan}>
                     {cd.ten}
@@ -589,8 +587,27 @@ export default function AdminSystemPage() {
                           ))}
                         </select>
                       </td>
-                      <td className="py-3 px-4 text-xs text-gray-700">
-                        {a.ten_clb || (a.chi_doan_phu_trach.length > 0 ? a.chi_doan_phu_trach.join(", ") : "-")}
+                      <td className="py-3 px-4 text-xs text-gray-700 space-y-1">
+                        {a.ten_clb && <div className="font-semibold text-ptit-red">{a.ten_clb}</div>}
+                        {a.chi_doan_phu_trach.length > 0 && (
+                          <div className="font-semibold text-gray-900">Phụ trách: {a.chi_doan_phu_trach.join(", ")}</div>
+                        )}
+                        {a.mssv && (
+                          <select
+                            value={a.ma_chi_doan ?? ""}
+                            disabled={busy}
+                            onChange={(e) => changeAccountLcd(a, e.target.value)}
+                            className="border border-gray-300 rounded-lg px-2 py-1 text-xs bg-white"
+                          >
+                            <option value="">-- Chưa gắn LCĐ --</option>
+                            {units.chi_doans.map((cd) => (
+                              <option key={cd.ma_chi_doan} value={cd.ma_chi_doan}>
+                                {cd.ten}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {!a.ten_clb && a.chi_doan_phu_trach.length === 0 && !a.mssv && <span>-</span>}
                       </td>
                       <td className="py-3 px-4">
                         <span
@@ -620,106 +637,72 @@ export default function AdminSystemPage() {
         </div>
       )}
 
-      {/* TAB 4: DANH MỤC CLB & CHI ĐOÀN */}
+      {/* TAB 4: DANH MỤC CLB & LIÊN CHI ĐOÀN (HIỂN THỊ & TÌM KIẾM) */}
       {tab === "units" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Câu lạc bộ */}
           <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
-            <h2 className="text-base font-extrabold text-ptit-red uppercase">Danh mục Câu lạc bộ ({units.clubs.length})</h2>
-            <form onSubmit={handleCreateClub} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-ptit-red uppercase">
+                Danh mục Câu lạc bộ ({filteredClubs.length}/{units.clubs.length})
+              </h2>
               <input
-                required
-                value={newClub.ten}
-                onChange={(e) => setNewClub({ ...newClub, ten: e.target.value })}
-                placeholder="Tên CLB mới *"
-                className="sm:col-span-2 border border-gray-400 rounded-xl px-3 py-2 text-xs"
+                value={clubSearch}
+                onChange={(e) => setClubSearch(e.target.value)}
+                placeholder="Tìm kiếm CLB..."
+                className="border border-gray-400 rounded-xl px-3 py-1.5 text-xs w-48 focus:outline-none focus:border-ptit-red"
               />
-              <select
-                value={newClub.loai_hinh}
-                onChange={(e) => setNewClub({ ...newClub, loai_hinh: e.target.value })}
-                className="border border-gray-400 rounded-xl px-2.5 py-2 text-xs bg-white"
-              >
-                {Object.entries(CLUB_CATEGORY_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                disabled={busy}
-                className="sm:col-span-3 bg-ptit-red hover:bg-ptit-redDark text-white font-bold py-2 rounded-full text-xs"
-              >
-                + Thêm Câu lạc bộ
-              </button>
-            </form>
+            </div>
             <div className="divide-y divide-gray-200">
-              {units.clubs.map((c) => (
-                <div key={c.ma_clb} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                  <div>
-                    <div className="font-bold text-gray-900">{c.ten}</div>
-                    <div className="text-xs text-gray-500">{c.loai_hinh}</div>
+              {filteredClubs.length === 0 ? (
+                <div className="py-6 text-center text-xs text-gray-500">Không tìm thấy Câu lạc bộ phù hợp.</div>
+              ) : (
+                filteredClubs.map((c) => (
+                  <div key={c.ma_clb} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <div>
+                      <div className="font-bold text-gray-900">{c.ten}</div>
+                      <div className="text-xs text-gray-500">{c.loai_hinh}</div>
+                    </div>
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#A3F06D] text-gray-900">
+                      {formatStatus(c.trang_thai)}
+                    </span>
                   </div>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#A3F06D] text-gray-900">
-                    {formatStatus(c.trang_thai)}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
 
-          {/* Chi đoàn */}
+          {/* Liên Chi đoàn (LCĐ) */}
           <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
-            <h2 className="text-base font-extrabold text-ptit-red uppercase">Danh mục Chi đoàn ({units.chi_doans.length})</h2>
-            <form onSubmit={handleCreateCd} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-ptit-red uppercase">
+                Danh mục Liên Chi đoàn ({filteredLcds.length}/{units.chi_doans.length})
+              </h2>
               <input
-                required
-                value={newCd.ten}
-                onChange={(e) => setNewCd({ ...newCd, ten: e.target.value })}
-                placeholder="Tên Chi đoàn (VD: D25CQPT01) *"
-                className="border border-gray-400 rounded-xl px-3 py-2 text-xs"
+                value={lcdSearch}
+                onChange={(e) => setLcdSearch(e.target.value)}
+                placeholder="Tìm kiếm LCĐ, bí thư..."
+                className="border border-gray-400 rounded-xl px-3 py-1.5 text-xs w-48 focus:outline-none focus:border-ptit-red"
               />
-              <input
-                required
-                value={newCd.nam_hoc}
-                onChange={(e) => setNewCd({ ...newCd, nam_hoc: e.target.value })}
-                placeholder="2026-2027"
-                className="border border-gray-400 rounded-xl px-3 py-2 text-xs"
-              />
-              <select
-                value={newCd.ma_bi_thu}
-                onChange={(e) => setNewCd({ ...newCd, ma_bi_thu: e.target.value })}
-                className="border border-gray-400 rounded-xl px-2.5 py-2 text-xs bg-white"
-              >
-                <option value="">-- Bí thư phụ trách --</option>
-                {bchAccounts.map((a) => (
-                  <option key={a.ma_tai_khoan} value={a.ma_tai_khoan}>
-                    {a.ten_dang_nhap}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                disabled={busy}
-                className="sm:col-span-3 bg-ptit-red hover:bg-ptit-redDark text-white font-bold py-2 rounded-full text-xs"
-              >
-                + Thêm Chi đoàn
-              </button>
-            </form>
+            </div>
             <div className="divide-y divide-gray-200">
-              {units.chi_doans.map((cd) => (
-                <div key={cd.ma_chi_doan} className="py-2.5 flex items-center justify-between gap-2 text-sm">
-                  <div>
-                    <div className="font-bold text-gray-900">{cd.ten}</div>
-                    <div className="text-xs text-gray-500">
-                      Năm học: {cd.nam_hoc} • Bí thư: <strong>{cd.ten_bi_thu || "Chưa phân công"}</strong>
+              {filteredLcds.length === 0 ? (
+                <div className="py-6 text-center text-xs text-gray-500">Không tìm thấy Liên Chi đoàn phù hợp.</div>
+              ) : (
+                filteredLcds.map((cd) => (
+                  <div key={cd.ma_chi_doan} className="py-2.5 flex items-center justify-between gap-2 text-sm">
+                    <div>
+                      <div className="font-bold text-gray-900">{cd.ten}</div>
+                      <div className="text-xs text-gray-500">
+                        Năm học: {cd.nam_hoc} • Bí thư: <strong>{cd.ten_bi_thu || "Chưa phân công"}</strong>
+                      </div>
                     </div>
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#A3F06D] text-gray-900">
+                      {formatStatus(cd.trang_thai)}
+                    </span>
                   </div>
-                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#A3F06D] text-gray-900">
-                    {formatStatus(cd.trang_thai)}
-                  </span>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
