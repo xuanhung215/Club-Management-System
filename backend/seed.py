@@ -3,13 +3,15 @@ Chạy: cd backend && python seed.py
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+import json
 
 from app.core.database import Base, SessionLocal, engine
 from app.core.security import hash_password
 from sqlalchemy import func, text
 from app.models.models import (
-    AuditLog, BaiDangCLB, BanChuyenMon, CauLacBo, ChiDoan, HoatDong,
-    KyRenLuyen, SinhVien, TaiKhoan, ThanhVienCLB, TieuChiRenLuyen, VaiTro,
+    AuditLog, BaiDangCLB, BanChuyenMon, CauLacBo, ChiDoan, ChiTietDiemRenLuyen,
+    DiemRenLuyen, HoatDong, KyRenLuyen, SinhVien, TaiKhoan, ThanhVienCLB,
+    TieuChiRenLuyen, VaiTro,
 )
 
 
@@ -159,9 +161,21 @@ def run():
         })
 
         # 6) Kỳ rèn luyện + 5 tiêu chí (tổng = 100)
-        ky, _ = get_or_create(db, KyRenLuyen, {"ten": "Học kỳ I (2024 - 2025)", "nam_hoc": "2024-2025", "hoc_ky": "HK1"}, {
+        # Đóng kỳ cũ 2024-2025 nếu còn mở từ seed ban đầu
+        db.query(KyRenLuyen).filter(KyRenLuyen.nam_hoc == "2024-2025").update({"trang_thai": "DONG"})
+
+        # Kỳ trước (đã đóng) để sinh viên xem lại kết quả ĐRL kỳ cũ
+        ky_prev, _ = get_or_create(db, KyRenLuyen, {"ten": "Học kỳ II (2025 - 2026)", "nam_hoc": "2025-2026", "hoc_ky": "HK2"}, {
+            "trang_thai": "DONG",
+        })
+        ky_prev.trang_thai = "DONG"
+
+        # Kỳ hiện tại đang mở: Học kỳ I (2026 - 2027)
+        ky, _ = get_or_create(db, KyRenLuyen, {"ten": "Học kỳ I (2026 - 2027)", "nam_hoc": "2026-2027", "hoc_ky": "HK1"}, {
             "trang_thai": "MO",
         })
+        ky.trang_thai = "MO"
+
         criteria = [
             (1, "Đánh giá về ý thức tham gia học tập", Decimal("20.00")),
             (2, "Đánh giá về ý thức chấp hành nội quy", Decimal("25.00")),
@@ -170,11 +184,55 @@ def run():
             (5, "Đánh giá về ý thức và kết quả tham gia Câu lạc bộ", Decimal("10.00")),
         ]
         tc_objs = {}
+        tc_prev_objs = {}
         for thu_tu, ten, diem in criteria:
             tc, _ = get_or_create(db, TieuChiRenLuyen, {"ma_ky_ren_luyen": ky.ma_ky_ren_luyen, "thu_tu": thu_tu}, {
                 "ten": ten, "diem_toi_da": diem, "mo_ta": f"Tiêu chí {thu_tu}",
             })
             tc_objs[thu_tu] = tc
+            tc_p, _ = get_or_create(db, TieuChiRenLuyen, {"ma_ky_ren_luyen": ky_prev.ma_ky_ren_luyen, "thu_tu": thu_tu}, {
+                "ten": ten, "diem_toi_da": diem, "mo_ta": f"Tiêu chí {thu_tu}",
+            })
+            tc_prev_objs[thu_tu] = tc_p
+
+        # Kết quả ĐRL mẫu kỳ trước (Học kỳ II 2025-2026, đã chốt 86đ - Tốt) cho SV N24DCPT015
+        drl_prev, _ = get_or_create(
+            db,
+            DiemRenLuyen,
+            {"ma_sinh_vien": sv.ma_sinh_vien, "ma_ky_ren_luyen": ky_prev.ma_ky_ren_luyen},
+            {
+                "tong_diem": Decimal("86.00"),
+                "xep_loai": "Tốt",
+                "trang_thai": "DA_CHOT",
+                "ma_nguoi_xac_nhan": admin.ma_tai_khoan,
+                "thoi_diem_xac_nhan": datetime(2026, 6, 15, 10, 0),
+            },
+        )
+        prev_scores = [
+            (1, Decimal("18.00"), {"1.1": 3, "1.2": 8, "1.2b": 0, "1.3": 4, "1.4": 2, "1.5": 1}),
+            (2, Decimal("23.00"), {"2.1": 15, "2.2": 5, "2.3": 3}),
+            (3, Decimal("16.00"), {"3.1": 8, "3.2": 3, "3.3": 2, "3.4": 3, "3.5": 0}),
+            (4, Decimal("22.00"), {"4.1": 8, "4.2": 4, "4.3": 5, "4.4": 5, "4.5": 0, "4.6": 0}),
+            (5, Decimal("7.00"), {"5.1": 4, "5.2": 3, "5.3": 0}),
+        ]
+        for tt, pt, sub_map in prev_scores:
+            ct, _ = get_or_create(
+                db,
+                ChiTietDiemRenLuyen,
+                {
+                    "ma_bang_diem": drl_prev.ma_bang_diem,
+                    "ma_tieu_chi": tc_prev_objs[tt].ma_tieu_chi,
+                    "loai_nguon_diem": "TU_CHAM",
+                },
+                {
+                    "diem_tu_danh_gia": pt,
+                    "diem_duoc_xac_nhan": pt,
+                    "ma_nguoi_xac_nhan": admin.ma_tai_khoan,
+                    "chi_tiet_muc": json.dumps(sub_map, ensure_ascii=False),
+                },
+            )
+            if not ct.chi_tiet_muc:
+                ct.chi_tiet_muc = json.dumps(sub_map, ensure_ascii=False)
 
         # Sự kiện mẫu cho CLB C.MC
         now = datetime.now()

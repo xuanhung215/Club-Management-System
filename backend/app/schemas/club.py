@@ -73,6 +73,11 @@ class MemberUpdateRequest(BaseModel):
     trang_thai: str | None = None  # DANG_HOAT_DONG | TAM_DUNG | ROI_CLB | TOT_NGHIEP
 
 
+class TransferLeadershipRequest(BaseModel):
+    ma_thanh_vien_clb: int
+    chuc_vu_cu: str = "Cựu Chủ nhiệm"
+
+
 class ClubDetail(BaseModel):
     ma_clb: int
     ten: str

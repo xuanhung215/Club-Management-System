@@ -231,6 +231,7 @@ class DiemRenLuyen(Base):
     tong_diem: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)
     xep_loai: Mapped[str | None] = mapped_column(String(30))
     trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="NHAP")
+    ly_do_phan_hoi: Mapped[str | None] = mapped_column(Text)
     ma_nguoi_xac_nhan: Mapped[int | None] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), index=True)
     thoi_diem_xac_nhan: Mapped[datetime | None] = mapped_column(DateTime)
 
@@ -246,6 +247,7 @@ class ChiTietDiemRenLuyen(Base):
     diem_duoc_xac_nhan: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     ma_nguoi_xac_nhan: Mapped[int | None] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), index=True)
     ly_do_dieu_chinh: Mapped[str | None] = mapped_column(Text)
+    chi_tiet_muc: Mapped[str | None] = mapped_column(Text)
 
 
 class YeuCauHoSo(Base):

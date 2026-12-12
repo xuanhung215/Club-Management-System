@@ -22,9 +22,36 @@ from app.models.models import (
     ThongBao,
     TieuChiRenLuyen,
 )
-from app.routers.events import _check_manage_permission, effective_event_status
+from app.routers.events import effective_event_status
 
 router = APIRouter(tags=["attendance"])
+
+
+def _check_organizer_attendance_permission(ev: HoatDong, ctx: dict) -> None:
+    """Chỉ đơn vị trực tiếp tổ chức sự kiện mới được mở phiên QR, quét điểm danh và chốt danh sách."""
+    role = ctx["vai_tro"]
+    if role == "BCN_CLB":
+        if ctx["ma_clb"] is None or ev.ma_clb != ctx["ma_clb"]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn chỉ có quyền điểm danh sự kiện do CLB mình tổ chức",
+            )
+        return
+    if role == "BCH_LCD":
+        if ev.ma_chi_doan is None or ev.ma_chi_doan not in (ctx["ma_chi_doan_list"] or []):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Bạn chỉ có quyền điểm danh sự kiện do Chi đoàn/LCĐ mình tổ chức",
+            )
+        return
+    if role == "ADMIN_DOAN":
+        if ev.ma_clb is not None or ev.ma_chi_doan is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Đoàn Học viện chỉ mở phiên và điểm danh cho sự kiện cấp Học viện do Đoàn tổ chức (sự kiện CLB/LCĐ do đơn vị tổ chức tự điểm danh)",
+            )
+        return
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Không có quyền điểm danh")
 
 
 class OpenSessionRequest(BaseModel):
@@ -59,7 +86,7 @@ def get_event_attendance(
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
     ctx = get_user_context(db, user)
-    _check_manage_permission(ev, ctx)
+    _check_organizer_attendance_permission(ev, ctx)
 
     now = datetime.now()
     open_session = (
@@ -132,7 +159,7 @@ def open_qr_session(
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
     ctx = get_user_context(db, user)
-    _check_manage_permission(ev, ctx)
+    _check_organizer_attendance_permission(ev, ctx)
 
     if ev.trang_thai not in ("DA_DANG_TAI", "DANG_DIEN_RA"):
         raise HTTPException(
@@ -184,7 +211,7 @@ def close_qr_session(
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
     ctx = get_user_context(db, user)
-    _check_manage_permission(ev, ctx)
+    _check_organizer_attendance_permission(ev, ctx)
 
     db.query(PhienQR).filter(
         PhienQR.ma_hoat_dong == event_id, PhienQR.trang_thai == "DANG_MO"
@@ -218,7 +245,7 @@ def scan_qr_attendance(
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
     ctx = get_user_context(db, user)
-    _check_manage_permission(ev, ctx)
+    _check_organizer_attendance_permission(ev, ctx)
 
     if ev.trang_thai == "DA_CHOT":
         raise HTTPException(status_code=400, detail="Sự kiện đã chốt danh sách, không thể điểm danh thêm")
@@ -284,7 +311,7 @@ def finalize_event_attendance(
         raise HTTPException(status_code=404, detail="Không tìm thấy sự kiện")
 
     ctx = get_user_context(db, user)
-    _check_manage_permission(ev, ctx)
+    _check_organizer_attendance_permission(ev, ctx)
 
     if ev.trang_thai == "DA_CHOT":
         raise HTTPException(status_code=400, detail="Sự kiện đã được chốt danh sách trước đó")

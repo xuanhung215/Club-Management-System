@@ -10,11 +10,14 @@ import ClubDetailPage from "./pages/ClubDetailPage";
 import EventsPage from "./pages/EventsPage";
 import EventDetailPage from "./pages/EventDetailPage";
 import ProfilePage from "./pages/ProfilePage";
+import TrainingScorePage from "./pages/TrainingScorePage";
+import EvidencesPage from "./pages/EvidencesPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import AdminEventsPage from "./pages/AdminEventsPage";
 import AdminClubInfoPage from "./pages/AdminClubInfoPage";
 import AdminAttendancePage from "./pages/AdminAttendancePage";
 import AdminMembersPage from "./pages/AdminMembersPage";
+import AdminTrainingScoresPage from "./pages/AdminTrainingScoresPage";
 
 function RoleRedirect() {
   const { user, loading } = useAuth();
@@ -37,8 +40,8 @@ export default function App() {
           <Route path="/clubs/:id" element={<ClubDetailPage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/events/:id" element={<EventDetailPage />} />
-          <Route path="/score" element={<PlaceholderPage title="Điểm rèn luyện" note="Chấm ĐRL 5 tiêu chí sẽ triển khai Ngày 5." />} />
-          <Route path="/evidence" element={<PlaceholderPage title="Minh chứng" note="Nộp & quản lý minh chứng sẽ triển khai Ngày 5 (upload triển khai sau)." />} />
+          <Route path="/score" element={<TrainingScorePage />} />
+          <Route path="/evidence" element={<EvidencesPage />} />
         </Route>
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
@@ -50,10 +53,7 @@ export default function App() {
           <Route path="club" element={<AdminClubInfoPage />} />
           <Route path="attendance" element={<AdminAttendancePage />} />
           <Route path="members" element={<AdminMembersPage />} />
-          <Route
-            path="training-scores"
-            element={<PlaceholderPage title="Duyệt ĐRL & Minh chứng" note="Giao diện Split-screen thẩm định ĐRL & minh chứng sẽ triển khai Ngày 5." />}
-          />
+          <Route path="training-scores" element={<AdminTrainingScoresPage />} />
           <Route
             path="system"
             element={<PlaceholderPage title="Quản trị Hệ thống" note="Cấu hình khung ĐRL 100đ, quản lý tài khoản & nhật ký hệ thống sẽ triển khai Ngày 6." />}

@@ -217,3 +217,86 @@ export interface ClubMembersResponse {
   members: ClubMemberAdmin[];
   applications: ClubApplicationAdmin[];
 }
+
+export interface EvidenceItem {
+  ma_minh_chung: number;
+  ma_sinh_vien?: number;
+  ma_hoat_dong?: number | null;
+  ten_hoat_dong?: string | null;
+  ma_ky_ren_luyen?: number | null;
+  ten_ky_ren_luyen?: string | null;
+  ma_tieu_chi?: number | null;
+  ten_tieu_chi?: string | null;
+  duong_dan_tap_tin: string;
+  ten_tap_tin?: string | null;
+  mo_ta?: string | null;
+  ngay_cap?: string | null;
+  don_vi_cap?: string | null;
+  trang_thai: string;
+  thoi_diem_nop: string;
+  thoi_diem_xu_ly?: string | null;
+  ly_do_tu_choi?: string | null;
+}
+
+export interface TrainingScoreCriterion {
+  ma_tieu_chi: number;
+  thu_tu: number;
+  ten: string;
+  diem_toi_da: number;
+  diem_su_kien: number;
+  su_kien_cong_diem: { ma_hoat_dong: number; ten: string; diem: number }[];
+  diem_tu_danh_gia: number;
+  tong_tu_cham: number;
+  diem_duoc_xac_nhan?: number | null;
+  ly_do_dieu_chinh?: string | null;
+  chi_tiet_muc: Record<string, number>;
+  so_minh_chung: number;
+}
+
+export interface TrainingScoreData {
+  sinh_vien: {
+    ma_sinh_vien: number;
+    mssv: string;
+    ho_ten: string;
+    ten_chi_doan?: string | null;
+  };
+  ky_hien_tai: {
+    ma_ky_ren_luyen: number;
+    ten: string;
+    nam_hoc: string;
+    hoc_ky: string;
+    trang_thai: string;
+  };
+  danh_sach_ky: { ma_ky_ren_luyen: number; ten: string; trang_thai: string }[];
+  trang_thai: string;
+  ly_do_phan_hoi?: string | null;
+  tong_diem_tu_cham: number;
+  tong_diem: number;
+  xep_loai: string;
+  thoi_diem_xac_nhan?: string | null;
+  tieu_chi: TrainingScoreCriterion[];
+  minh_chung?: EvidenceItem[];
+}
+
+export interface ClassScoreSummary {
+  ma_chi_doan: number;
+  ten: string;
+  total_students: number;
+  lcd_approved_count: number;
+  cho_doan_count: number;
+  finalized_count: number;
+  ready_to_submit: boolean;
+  ready_to_finalize: boolean;
+}
+
+export interface ManageStudentScoreRow {
+  ma_sinh_vien: number;
+  mssv: string;
+  ho_ten: string;
+  ma_chi_doan?: number | null;
+  ten_chi_doan?: string | null;
+  trang_thai: string;
+  tong_diem: number;
+  xep_loai?: string | null;
+  so_minh_chung_cho_duyet: number;
+}

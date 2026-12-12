@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Html5Qrcode } from "html5-qrcode";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import type { EventAttendanceData, EventItem } from "../types";
 import { formatStatus, getErrorMessage } from "../utils/labels";
 
@@ -12,6 +13,7 @@ interface ScanLogItem {
 }
 
 export default function AdminAttendancePage() {
+  const { user } = useAuth();
   const [events, setEvents] = useState<EventItem[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [data, setData] = useState<EventAttendanceData | null>(null);
@@ -32,14 +34,23 @@ export default function AdminAttendancePage() {
     api
       .get<EventItem[]>("/events", { params: { scope: "MANAGE" } })
       .then((r) => {
-        const eligible = r.data.filter((e) =>
-          ["DA_DANG_TAI", "DANG_DIEN_RA", "DA_KET_THUC", "DA_CHOT"].includes(e.trang_thai)
-        );
+        const eligible = r.data.filter((e) => {
+          if (!["DA_DANG_TAI", "DANG_DIEN_RA", "DA_KET_THUC", "DA_CHOT"].includes(e.trang_thai)) {
+            return false;
+          }
+          // Chỉ hiển thị sự kiện do chính đơn vị đang đăng nhập tổ chức
+          if (user?.vai_tro === "BCN_CLB") return e.ma_clb === user.ma_clb;
+          if (user?.vai_tro === "BCH_LCD") {
+            return e.ma_chi_doan != null && (user.ma_chi_doan_list || []).includes(e.ma_chi_doan);
+          }
+          if (user?.vai_tro === "ADMIN_DOAN") return e.ma_clb == null && e.ma_chi_doan == null;
+          return false;
+        });
         setEvents(eligible);
         if (eligible.length > 0) setSelectedId(eligible[0].ma_hoat_dong);
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [user]);
 
   const loadAttendance = useCallback((eventId: number) => {
     api

@@ -29,6 +29,7 @@ from app.schemas.club import (
     DepartmentUpdate,
     JoinClubRequest,
     MemberUpdateRequest,
+    TransferLeadershipRequest,
 )
 
 router = APIRouter(prefix="/api/clubs", tags=["clubs"])
@@ -490,6 +491,101 @@ def update_my_club_member(
     return {
         "message": "Đã cập nhật thành viên" + (" (đã tự động thu hồi quyền BCN CLB)" if revoked_role else "."),
         "revoked_role": revoked_role,
+    }
+
+
+@router.post("/my/transfer-leadership")
+def transfer_club_leadership(
+    payload: TransferLeadershipRequest,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB")),
+    db: Session = Depends(get_db),
+):
+    clb = _get_bcn_club(db, user)
+    target_tv = (
+        db.query(ThanhVienCLB)
+        .filter(
+            ThanhVienCLB.ma_thanh_vien_clb == payload.ma_thanh_vien_clb,
+            ThanhVienCLB.ma_clb == clb.ma_clb,
+            ThanhVienCLB.trang_thai == "DANG_HOAT_DONG",
+        )
+        .first()
+    )
+    if not target_tv:
+        raise HTTPException(
+            status_code=404,
+            detail="Không tìm thấy thành viên đang hoạt động trong CLB để chuyển giao",
+        )
+
+    target_sv = db.query(SinhVien).filter(SinhVien.ma_sinh_vien == target_tv.ma_sinh_vien).first()
+    if not target_sv or not target_sv.ma_tai_khoan:
+        raise HTTPException(status_code=400, detail="Thành viên này chưa có tài khoản đăng nhập hệ thống")
+    if target_sv.ma_tai_khoan == user.ma_tai_khoan:
+        raise HTTPException(status_code=400, detail="Không thể tự chuyển giao cho chính mình")
+
+    target_acc = db.query(TaiKhoan).filter(TaiKhoan.ma_tai_khoan == target_sv.ma_tai_khoan).first()
+    if not target_acc or target_acc.trang_thai != "HOAT_DONG":
+        raise HTTPException(status_code=400, detail="Tài khoản người nhận chuyển giao đang bị khóa hoặc không tồn tại")
+
+    bcn_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "BCN_CLB").first()
+    sv_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "SINH_VIEN").first()
+    if not bcn_role or not sv_role:
+        raise HTTPException(status_code=500, detail="Thiếu cấu hình vai trò hệ thống")
+
+    # 1) Nâng quyền người mới lên BCN_CLB & chức vụ Chủ nhiệm CLB
+    target_acc.ma_vai_tro = bcn_role.ma_vai_tro
+    target_tv.chuc_vu = "Chủ nhiệm CLB"
+
+    # 2) Cập nhật chức vụ người cũ và thu hồi quyền BCN_CLB về SINH_VIEN (nếu không quản lý CLB khác)
+    cur_sv = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == user.ma_tai_khoan).first()
+    if cur_sv:
+        cur_tv = (
+            db.query(ThanhVienCLB)
+            .filter(ThanhVienCLB.ma_sinh_vien == cur_sv.ma_sinh_vien, ThanhVienCLB.ma_clb == clb.ma_clb)
+            .first()
+        )
+        if cur_tv:
+            cur_tv.chuc_vu = (payload.chuc_vu_cu or "Cựu Chủ nhiệm").strip()
+        other_club = (
+            db.query(ThanhVienCLB)
+            .filter(
+                ThanhVienCLB.ma_sinh_vien == cur_sv.ma_sinh_vien,
+                ThanhVienCLB.ma_clb != clb.ma_clb,
+                ThanhVienCLB.trang_thai == "DANG_HOAT_DONG",
+            )
+            .first()
+        )
+        if not other_club:
+            user.ma_vai_tro = sv_role.ma_vai_tro
+
+    # 3) Thông báo & Nhật ký kiểm toán
+    db.add(
+        ThongBao(
+            ma_nguoi_nhan=target_acc.ma_tai_khoan,
+            tieu_de=f"Bạn đã được chuyển giao chức vụ Chủ nhiệm {clb.ten}",
+            noi_dung="Tài khoản của bạn đã được nâng lên vai trò Ban Chủ Nhiệm CLB. Vui lòng đăng nhập lại bằng vai trò Ban Chủ Nhiệm CLB.",
+            loai="CLB",
+        )
+    )
+    db.add(
+        ThongBao(
+            ma_nguoi_nhan=user.ma_tai_khoan,
+            tieu_de=f"Đã hoàn tất chuyển giao Ban Chủ nhiệm {clb.ten}",
+            noi_dung=f"Quyền quản trị {clb.ten} đã được bàn giao cho {target_sv.ho_ten} ({target_sv.mssv}).",
+            loai="CLB",
+        )
+    )
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="CHUYEN_GIAO_BCN",
+            doi_tuong="cau_lac_bo",
+            ma_doi_tuong=str(clb.ma_clb),
+            chi_tiet=f"Chuyển giao chức vụ Chủ nhiệm '{clb.ten}' từ {user.ten_dang_nhap} sang {target_acc.ten_dang_nhap} ({target_sv.mssv})",
+        )
+    )
+    db.commit()
+    return {
+        "message": f"Đã chuyển giao chức vụ Chủ nhiệm {clb.ten} cho {target_sv.ho_ten} ({target_sv.mssv}) thành công! Hệ thống sẽ đăng xuất để áp dụng quyền mới."
     }
 
 

@@ -34,7 +34,7 @@ const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     to: "/admin/training-scores",
-    label: "Duyệt ĐRL & Minh chứng (Ngày 5)",
+    label: "Duyệt ĐRL & Minh chứng",
     roles: ["BCH_LCD", "ADMIN_DOAN"],
   },
   {

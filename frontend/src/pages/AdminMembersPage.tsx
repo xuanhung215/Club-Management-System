@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import type { ClubApplicationAdmin, ClubMemberAdmin, ClubMembersResponse } from "../types";
 import { formatStatus, getErrorMessage } from "../utils/labels";
 
 export default function AdminMembersPage() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [data, setData] = useState<ClubMembersResponse | null>(null);
   const [tab, setTab] = useState<"members" | "applications">("members");
   const [loading, setLoading] = useState(true);
@@ -19,6 +23,30 @@ export default function AdminMembersPage() {
   const [reviewRole, setReviewRole] = useState("Thành viên");
   const [rejectReason, setRejectReason] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Modal chuyển giao chức vụ Ban Chủ nhiệm CLB
+  const [transferTarget, setTransferTarget] = useState<ClubMemberAdmin | null>(null);
+
+  const submitTransfer = async () => {
+    if (!transferTarget) return;
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await api.post<{ message: string }>("/clubs/my/transfer-leadership", {
+        ma_thanh_vien_clb: transferTarget.ma_thanh_vien_clb,
+        chuc_vu_cu: "Cựu Chủ nhiệm",
+      });
+      window.alert(res.data.message);
+      logout();
+      navigate("/login");
+    } catch (e: unknown) {
+      setErr(getErrorMessage(e, "Chuyển giao Ban Chủ nhiệm thất bại."));
+      setTransferTarget(null);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const load = useCallback(() => {
     setLoading(true);
@@ -233,15 +261,27 @@ export default function AdminMembersPage() {
                           <option value="TOT_NGHIEP">Tốt nghiệp</option>
                         </select>
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => saveMember(m)}
-                          className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-4 py-1.5 rounded-lg transition"
-                        >
-                          Lưu
-                        </button>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => saveMember(m)}
+                            className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-3.5 py-1.5 rounded-lg transition"
+                          >
+                            Lưu
+                          </button>
+                          {m.trang_thai === "DANG_HOAT_DONG" && m.ma_sinh_vien !== user?.ma_sinh_vien && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => setTransferTarget(m)}
+                              className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3 py-1.5 rounded-lg transition"
+                            >
+                              Chuyển giao BCN
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -326,6 +366,45 @@ export default function AdminMembersPage() {
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* Modal xác nhận chuyển giao chức vụ BCN CLB */}
+      {transferTarget && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+            <h2 className="text-lg font-extrabold text-ptit-red uppercase">
+              Xác nhận chuyển giao Ban Chủ nhiệm
+            </h2>
+            <p className="text-sm text-gray-700 leading-relaxed">
+              Bạn chuẩn bị bàn giao quyền <strong>Chủ nhiệm {data.ten_clb}</strong> cho thành viên{" "}
+              <strong>
+                {transferTarget.ho_ten} ({transferTarget.mssv})
+              </strong>
+              .
+            </p>
+            <div className="bg-ptit-pink/50 border border-ptit-salmon rounded-xl p-3 text-xs text-ptit-redDark space-y-1">
+              <div>• Tài khoản mới sẽ được nâng lên vai trò <strong>Ban Chủ Nhiệm CLB</strong>.</div>
+              <div>• Quyền quản trị CLB của bạn sẽ được thu hồi về vai trò <strong>Sinh viên</strong> và tự động đăng xuất.</div>
+            </div>
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setTransferTarget(null)}
+                className="px-4 py-2 rounded-full border border-gray-400 text-sm font-semibold text-gray-700"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={submitTransfer}
+                className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-sm font-bold disabled:opacity-60"
+              >
+                {busy ? "Đang chuyển giao..." : "Xác nhận chuyển giao"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

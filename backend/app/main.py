@@ -8,7 +8,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.models import models  # noqa: F401
-from app.routers import attendance, auth, clubs, events, home, students, uploads
+from app.routers import attendance, auth, clubs, events, evidences, home, students, training_scores, uploads
 
 app = FastAPI(title=settings.app_name)
 
@@ -43,6 +43,8 @@ def on_startup():
         conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS anh_bia_url VARCHAR(500)"))
         conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS lien_he VARCHAR(255)"))
         conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS dia_diem VARCHAR(255)"))
+        conn.execute(text("ALTER TABLE chi_tiet_diem_ren_luyen ADD COLUMN IF NOT EXISTS chi_tiet_muc TEXT"))
+        conn.execute(text("ALTER TABLE diem_ren_luyen ADD COLUMN IF NOT EXISTS ly_do_phan_hoi TEXT"))
 
 
 app.include_router(auth.router)
@@ -51,6 +53,8 @@ app.include_router(clubs.router)
 app.include_router(students.router)
 app.include_router(events.router)
 app.include_router(attendance.router)
+app.include_router(evidences.router)
+app.include_router(training_scores.router)
 app.include_router(uploads.router)
 
 
