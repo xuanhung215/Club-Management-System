@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_from_name: str = "Cổng Quản lý CLB - PTIT HCM"
     smtp_use_tls: bool = True
+    email_webhook_url: str = ""
+    email_webhook_secret: str = ""
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""
     cloudinary_api_secret: str = ""

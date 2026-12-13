@@ -419,7 +419,7 @@ export default function ProfilePage() {
                               type="email"
                               value={form.email}
                               onChange={(v) => setForm({ ...form, email: v })}
-                              placeholder="email@student.ptithcm.edu.vn"
+                              placeholder="Nhập địa chỉ email liên hệ"
                             />
                             <div className="sm:col-span-2">
                               <EditablePill

@@ -591,7 +591,7 @@ export default function AdminSystemPage() {
               <input
                 value={newAcc.mssv}
                 onChange={(e) => setNewAcc({ ...newAcc, mssv: e.target.value })}
-                placeholder="MSSV (VD: N24DCPT020)"
+                placeholder="Nhập mã số sinh viên (MSSV)"
                 className="border border-gray-400 rounded-xl px-3 py-2 text-xs"
               />
               <input

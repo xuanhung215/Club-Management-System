@@ -164,7 +164,7 @@ export default function LoginPage() {
                 onChange={(e) => setIdentifier(e.target.value)}
                 required
                 className="w-full border border-gray-500 rounded-xl px-4 py-3 text-[15px] sm:text-[16px] text-gray-900 placeholder:text-gray-400 focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
-                placeholder={role === "SINH_VIEN" ? "n24dcpt015@student.ptit.hcm.edu.vn" : "Nhập tên đăng nhập"}
+                placeholder={role === "SINH_VIEN" ? "Nhập email sinh viên hoặc MSSV" : "Nhập tên đăng nhập"}
               />
             </div>
 
@@ -267,7 +267,7 @@ export default function LoginPage() {
               onChange={(e) => setForgotId(e.target.value)}
               required
               className="w-full border border-gray-500 rounded-xl px-4 py-2.5 text-[14px] focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
-              placeholder="VD: n24dcpt015@student.ptit.hcm.edu.vn hoặc n24dcpt015"
+              placeholder="Nhập MSSV, email hoặc tên đăng nhập"
             />
             {forgotErr && (
               <div className="text-[13px] text-ptit-red bg-ptit-pink/50 border border-ptit-salmon rounded-xl px-3.5 py-2">

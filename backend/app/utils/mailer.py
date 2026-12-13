@@ -1,17 +1,56 @@
 from email.message import EmailMessage
 from email.utils import formataddr
+import json
 import logging
 import smtplib
+import urllib.error
+import urllib.request
 
 from app.core.config import settings
 
 logger = logging.getLogger("qlclb.mailer")
 
 
-def send_otp_email(to_email: str, otp_code: str, display_name: str = "Bạn") -> tuple[bool, str]:
-    """Send a 6-digit OTP email via SMTP when configured; otherwise log to console for local dev.
+def _send_via_webhook(to_email: str, subject: str, text_body: str, html_body: str) -> None:
+    """Send OTP email via Google Apps Script Web App over HTTPS (port 443)."""
+    payload = {
+        "secret": settings.email_webhook_secret.strip(),
+        "to": to_email,
+        "subject": subject,
+        "text": text_body,
+        "html": html_body,
+        "sender_name": settings.smtp_from_name or settings.app_name,
+    }
+    req = urllib.request.Request(
+        settings.email_webhook_url.strip(),
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8", errors="ignore")
+            if resp.status >= 400:
+                raise RuntimeError(f"Webhook returned HTTP {resp.status}")
+            try:
+                data = json.loads(raw)
+                if not data.get("ok"):
+                    logger.error("Email webhook rejected request: %s", raw)
+                    raise RuntimeError("Email webhook trả về lỗi")
+            except json.JSONDecodeError:
+                logger.error("Email webhook returned non-JSON response: %s", raw[:300])
+                raise RuntimeError("Email webhook phản hồi không hợp lệ (kiểm tra quyền Anyone)")
+    except urllib.error.HTTPError as exc:
+        err_body = exc.read().decode("utf-8", errors="ignore")
+        logger.error("Email webhook HTTP error %s: %s", exc.code, err_body[:300])
+        raise RuntimeError("Gửi email qua Google Apps Script thất bại") from exc
 
-    Returns (sent_via_smtp, channel) where channel is 'SMTP' or 'CONSOLE'.
+
+def send_otp_email(to_email: str, otp_code: str, display_name: str = "Bạn") -> tuple[bool, str]:
+    """Send a 6-digit OTP email via Google Apps Script Webhook (Render Free friendly)
+    or SMTP; otherwise log to console for local dev.
+
+    Returns (sent_via_provider, channel) where channel is 'WEBHOOK', 'SMTP', or 'CONSOLE'.
     """
     subject = "[PTIT HCM - QLCLB] Mã OTP đặt lại mật khẩu"
     text_body = (
@@ -37,6 +76,11 @@ def send_otp_email(to_email: str, otp_code: str, display_name: str = "Bạn") ->
       </div>
     </div>
     """
+
+    # Ưu tiên Google Apps Script Webhook (HTTPS 443) vì Render Free chặn cổng SMTP 25/465/587
+    if settings.email_webhook_url.strip():
+        _send_via_webhook(to_email, subject, text_body, html_body)
+        return True, "WEBHOOK"
 
     if not (settings.smtp_host and settings.smtp_user and settings.smtp_password):
         msg = f"[OTP-LOCAL] Email: {to_email} | Mã OTP: {otp_code} (hiệu lực 10 phút)"
