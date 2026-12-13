@@ -6,6 +6,7 @@ backend/.env
 frontend/.env
 frontend/node_modules/
 frontend/dist/
-backend/uploads/evidences/*
-!backend/uploads/evidences/.gitkeep
+backend/uploads/*
+!backend/uploads/**/.gitkeep
+!backend/uploads/.gitkeep
 .DS_Store

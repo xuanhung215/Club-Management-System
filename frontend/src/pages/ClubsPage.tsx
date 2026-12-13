@@ -24,6 +24,7 @@ interface LcdItem {
   ma_chi_doan: number;
   ten: string;
   nam_hoc: string;
+  logo_url?: string | null;
   ten_bi_thu: string | null;
   email_bi_thu: string | null;
   so_sinh_vien: number;
@@ -214,28 +215,28 @@ export default function ClubsPage() {
             Không tìm thấy Câu lạc bộ, Đội, Nhóm hoặc Liên Chi đoàn phù hợp.
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-6 lg:gap-x-10 gap-y-10">
             {clubs.map((c) => (
               <Link
                 key={`clb-${c.ma_clb}`}
                 to={`/clubs/${c.ma_clb}`}
                 className="flex flex-col items-center text-center group"
               >
-                <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-white shadow-sm flex flex-col items-center justify-center overflow-hidden border border-white group-hover:scale-105 group-hover:shadow-md transition-all duration-200">
+                <div className="w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52 rounded-full bg-white shadow-sm flex flex-col items-center justify-center overflow-hidden border border-white group-hover:scale-105 group-hover:shadow-md transition-all duration-200">
                   {c.logo_url ? (
                     <img src={resolveMediaUrl(c.logo_url) || ""} alt={c.ten} className="w-full h-full object-cover" />
                   ) : (
                     <>
-                      <span className="text-2xl sm:text-3xl font-black text-ptit-red tracking-tight">
+                      <span className="text-3xl sm:text-4xl font-black text-ptit-red tracking-tight">
                         {getClubMonogram(c.ten)}
                       </span>
-                      <span className="text-[10px] font-semibold text-gray-500 uppercase mt-1 px-2 truncate max-w-full">
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase mt-1.5 px-2 truncate max-w-full">
                         {formatClubCategory(c.loai_hinh)}
                       </span>
                     </>
                   )}
                 </div>
-                <h3 className="mt-3.5 text-[14px] sm:text-[16px] font-extrabold text-gray-900 uppercase tracking-tight leading-snug group-hover:text-ptit-red transition">
+                <h3 className="mt-4 text-[15px] sm:text-[17px] font-extrabold text-gray-900 uppercase tracking-tight leading-snug group-hover:text-ptit-red transition">
                   {c.ten}
                 </h3>
               </Link>
@@ -248,15 +249,21 @@ export default function ClubsPage() {
                 onClick={() => setSelectedLcd(cd)}
                 className="flex flex-col items-center text-center group"
               >
-                <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-white shadow-sm flex flex-col items-center justify-center overflow-hidden border border-white group-hover:scale-105 group-hover:shadow-md transition-all duration-200">
-                  <span className="text-2xl sm:text-3xl font-black text-ptit-red tracking-tight">
-                    {getClubMonogram(cd.ten.replace(/^LCĐ\s+/i, ""))}
-                  </span>
-                  <span className="text-[10px] font-semibold text-gray-500 uppercase mt-1 px-2 truncate max-w-full">
-                    Liên Chi đoàn
-                  </span>
+                <div className="w-36 h-36 sm:w-44 sm:h-44 lg:w-52 lg:h-52 rounded-full bg-white shadow-sm flex flex-col items-center justify-center overflow-hidden border border-white group-hover:scale-105 group-hover:shadow-md transition-all duration-200">
+                  {cd.logo_url ? (
+                    <img src={resolveMediaUrl(cd.logo_url) || ""} alt={cd.ten} className="w-full h-full object-cover" />
+                  ) : (
+                    <>
+                      <span className="text-3xl sm:text-4xl font-black text-ptit-red tracking-tight">
+                        {getClubMonogram(cd.ten.replace(/^LCĐ\s+/i, ""))}
+                      </span>
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase mt-1.5 px-2 truncate max-w-full">
+                        Liên Chi đoàn
+                      </span>
+                    </>
+                  )}
                 </div>
-                <h3 className="mt-3.5 text-[14px] sm:text-[16px] font-extrabold text-gray-900 uppercase tracking-tight leading-snug group-hover:text-ptit-red transition">
+                <h3 className="mt-4 text-[15px] sm:text-[17px] font-extrabold text-gray-900 uppercase tracking-tight leading-snug group-hover:text-ptit-red transition">
                   {cd.ten}
                 </h3>
               </button>
@@ -275,9 +282,18 @@ export default function ClubsPage() {
             className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-extrabold text-ptit-red uppercase">{selectedLcd.ten}</h2>
-              <button type="button" onClick={() => setSelectedLcd(null)} className="text-gray-500 hover:text-ptit-red font-bold">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {selectedLcd.logo_url && (
+                  <img
+                    src={resolveMediaUrl(selectedLcd.logo_url) || ""}
+                    alt={selectedLcd.ten}
+                    className="w-11 h-11 rounded-full object-cover border border-gray-200 shrink-0"
+                  />
+                )}
+                <h2 className="text-lg font-extrabold text-ptit-red uppercase truncate">{selectedLcd.ten}</h2>
+              </div>
+              <button type="button" onClick={() => setSelectedLcd(null)} className="text-gray-500 hover:text-ptit-red font-bold shrink-0">
                 ✕
               </button>
             </div>

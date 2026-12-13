@@ -116,6 +116,7 @@ class PostOut(BaseModel):
     anh_urls: list[str] = []
     thoi_diem_dang: datetime
     ten_clb: str | None = None
+    logo_url: str | None = None
 
     class Config:
         from_attributes = True

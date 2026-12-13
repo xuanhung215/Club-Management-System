@@ -59,15 +59,22 @@ export default function HomePage() {
             const hasMore = (p.noi_dung || "").length > 90;
             const rawImgs = p.anh_urls && p.anh_urls.length > 0 ? p.anh_urls : p.anh_bia_url ? [p.anh_bia_url] : [];
             const galleryUrls = rawImgs.map((u) => resolveMediaUrl(u)).filter(Boolean) as string[];
+            const logoSrc = resolveMediaUrl(p.logo_url);
 
             return (
               <article key={p.ma_bai_dang} className="bg-ptit-gray overflow-hidden">
                 <div className="px-6 pt-5 pb-3 flex items-center gap-3.5">
                   <Link
                     to={p.ten_clb ? `/clubs?q=${encodeURIComponent(p.ten_clb)}` : "/clubs"}
-                    className="w-12 h-12 rounded-full bg-gray-900 text-white font-extrabold text-sm flex items-center justify-center shrink-0 hover:ring-2 hover:ring-ptit-red transition"
+                    className={`w-12 h-12 rounded-full overflow-hidden flex items-center justify-center shrink-0 hover:ring-2 hover:ring-ptit-red transition ${
+                      logoSrc ? "bg-white border border-gray-300" : "bg-gray-900 text-white font-extrabold text-sm"
+                    }`}
                   >
-                    {getInitials(p.ten_clb || "CLB")}
+                    {logoSrc ? (
+                      <img src={logoSrc} alt={p.ten_clb || "Logo"} className="w-full h-full object-cover" />
+                    ) : (
+                      getInitials(p.ten_clb || "CLB")
+                    )}
                   </Link>
                   <div>
                     <Link

@@ -26,7 +26,7 @@ def _extract_images(post: BaiDangCLB) -> list[str]:
 @router.get("", response_model=list[PostOut])
 def get_home(db: Session = Depends(get_db)):
     rows = (
-        db.query(BaiDangCLB, CauLacBo.ten, ChiDoan.ten)
+        db.query(BaiDangCLB, CauLacBo.ten, CauLacBo.logo_url, ChiDoan.ten, ChiDoan.logo_url)
         .outerjoin(CauLacBo, BaiDangCLB.ma_clb == CauLacBo.ma_clb)
         .outerjoin(ChiDoan, BaiDangCLB.ma_chi_doan == ChiDoan.ma_chi_doan)
         .filter(BaiDangCLB.trang_thai == "DA_DANG")
@@ -35,7 +35,7 @@ def get_home(db: Session = Depends(get_db)):
         .all()
     )
     result = []
-    for post, ten_clb, ten_cd in rows:
+    for post, ten_clb, logo_clb, ten_cd, logo_cd in rows:
         imgs = _extract_images(post)
         result.append(
             PostOut(
@@ -46,6 +46,7 @@ def get_home(db: Session = Depends(get_db)):
                 anh_urls=imgs,
                 thoi_diem_dang=post.thoi_diem_dang,
                 ten_clb=ten_clb or ten_cd or "Đoàn Học viện PTIT HCM",
+                logo_url=logo_clb or logo_cd,
             )
         )
     return result

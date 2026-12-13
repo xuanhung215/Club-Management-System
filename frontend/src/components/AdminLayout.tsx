@@ -26,6 +26,11 @@ const ADMIN_NAV: AdminNavItem[] = [
     roles: ["BCN_CLB"],
   },
   {
+    to: "/admin/club",
+    label: "Thông tin & Logo LCĐ",
+    roles: ["BCH_LCD"],
+  },
+  {
     to: "/admin/posts",
     label: "Quản lý Bài đăng",
     roles: ["BCN_CLB", "BCH_LCD"],

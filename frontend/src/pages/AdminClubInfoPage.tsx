@@ -1,9 +1,197 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, resolveMediaUrl, uploadImage } from "../api";
+import { useAuth } from "../auth";
 import type { ClubDetail } from "../types";
 import { CLUB_CATEGORY_LABELS, getErrorMessage } from "../utils/labels";
 
+interface MyLcdItem {
+  ma_chi_doan: number;
+  ten: string;
+  nam_hoc: string;
+  logo_url?: string | null;
+  trang_thai: string;
+}
+
+function AdminLcdInfoPanel() {
+  const [lcds, setLcds] = useState<MyLcdItem[]>([]);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [logoUrl, setLogoUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+
+  const loadLcds = useCallback(() => {
+    setLoading(true);
+    api
+      .get<MyLcdItem[]>("/clubs/my-lcd")
+      .then((r) => {
+        setLcds(r.data);
+        if (r.data.length > 0) {
+          const first = r.data[0];
+          setSelectedId(first.ma_chi_doan);
+          setLogoUrl(first.logo_url || "");
+        }
+      })
+      .catch((e) => setErr(getErrorMessage(e, "Không tải được thông tin Liên Chi đoàn.")))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    loadLcds();
+  }, [loadLcds]);
+
+  const activeLcd = lcds.find((c) => c.ma_chi_doan === selectedId) || lcds[0] || null;
+
+  const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setErr("");
+    setMsg("");
+    try {
+      const url = await uploadImage(file, "clubs");
+      setLogoUrl(url);
+      setMsg("Đã tải lên ảnh logo mới. Nhấn 'Lưu logo Liên Chi đoàn' để áp dụng.");
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, "Tải logo thất bại."));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const onSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeLcd) return;
+    setSaving(true);
+    setErr("");
+    setMsg("");
+    try {
+      const res = await api.put<MyLcdItem & { message: string }>("/clubs/my-lcd", {
+        ma_chi_doan: activeLcd.ma_chi_doan,
+        logo_url: logoUrl.trim() || null,
+      });
+      setLcds((prev) =>
+        prev.map((c) => (c.ma_chi_doan === activeLcd.ma_chi_doan ? { ...c, logo_url: res.data.logo_url } : c)),
+      );
+      setMsg(res.data.message || "Đã cập nhật logo Liên Chi đoàn.");
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, "Lưu logo thất bại."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="p-6 text-sm text-gray-500">Đang tải thông tin Liên Chi đoàn...</div>;
+  }
+
+  return (
+    <div className="space-y-5 max-w-3xl">
+      <div>
+        <h1 className="text-xl font-extrabold text-ptit-red uppercase">Thông tin & Logo Liên Chi đoàn</h1>
+        <p className="text-xs text-gray-600 mt-1">
+          Logo Liên Chi đoàn sẽ hiển thị đồng bộ tại mục Thông tin (Cổng sinh viên) và trên các bài đăng Trang chủ.
+        </p>
+      </div>
+
+      {msg && <div className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5">{msg}</div>}
+      {err && <div className="text-sm text-ptit-red bg-ptit-pink/50 border border-ptit-red/30 rounded-xl px-4 py-2.5">{err}</div>}
+
+      {activeLcd && (
+        <form onSubmit={onSave} className="bg-white rounded-2xl border border-ptit-red/30 p-6 space-y-5 shadow-xs">
+          {lcds.length > 1 && (
+            <div>
+              <label className="block text-xs font-bold text-gray-700 uppercase mb-1">Chọn Liên Chi đoàn</label>
+              <select
+                value={activeLcd.ma_chi_doan}
+                onChange={(e) => {
+                  const nextId = Number(e.target.value);
+                  setSelectedId(nextId);
+                  const found = lcds.find((c) => c.ma_chi_doan === nextId);
+                  setLogoUrl(found?.logo_url || "");
+                  setMsg("");
+                  setErr("");
+                }}
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+              >
+                {lcds.map((c) => (
+                  <option key={c.ma_chi_doan} value={c.ma_chi_doan}>
+                    {c.ten} ({c.nam_hoc})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <div className="w-36 h-36 rounded-full bg-ptit-pink/30 border-2 border-ptit-red/30 flex items-center justify-center overflow-hidden shrink-0">
+              {logoUrl ? (
+                <img src={resolveMediaUrl(logoUrl) || ""} alt={activeLcd.ten} className="w-full h-full object-cover" />
+              ) : (
+                <span className="text-2xl font-black text-ptit-red">LCĐ</span>
+              )}
+            </div>
+
+            <div className="flex-1 w-full space-y-3">
+              <div>
+                <div className="text-base font-extrabold text-gray-900 uppercase">{activeLcd.ten}</div>
+                <div className="text-xs text-gray-500 mt-0.5">Năm học: {activeLcd.nam_hoc}</div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center px-4 py-2 rounded-lg bg-ptit-pink/70 hover:bg-ptit-pink text-ptit-red text-xs font-bold cursor-pointer transition">
+                  {uploading ? "Đang tải ảnh..." : "Tải ảnh logo từ máy"}
+                  <input type="file" accept="image/*" onChange={onFileChange} disabled={uploading} className="hidden" />
+                </label>
+                {logoUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setLogoUrl("")}
+                    className="px-3 py-2 rounded-lg border border-gray-300 text-xs font-semibold text-gray-600 hover:text-ptit-red transition"
+                  >
+                    Xóa logo
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-gray-500 mb-1">Hoặc dán đường dẫn ảnh (URL)</label>
+                <input
+                  value={logoUrl}
+                  onChange={(e) => setLogoUrl(e.target.value)}
+                  placeholder="/uploads/clubs/..."
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-2 border-t border-gray-100">
+            <button
+              type="submit"
+              disabled={saving || uploading}
+              className="px-6 py-2.5 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold transition disabled:opacity-50"
+            >
+              {saving ? "Đang lưu..." : "Lưu logo Liên Chi đoàn"}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 export default function AdminClubInfoPage() {
+  const { user } = useAuth();
+  if (user?.vai_tro === "BCH_LCD") {
+    return <AdminLcdInfoPanel />;
+  }
+  return <AdminClubInfoInner />;
+}
+
+function AdminClubInfoInner() {
   const [club, setClub] = useState<ClubDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

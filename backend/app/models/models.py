@@ -38,6 +38,7 @@ class ChiDoan(Base):
     ma_chi_doan: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     ten: Mapped[str] = mapped_column(String(100), nullable=False)
     nam_hoc: Mapped[str] = mapped_column(String(20), nullable=False)
+    logo_url: Mapped[str | None] = mapped_column(String(500))
     ma_bi_thu: Mapped[int | None] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), index=True)
     trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="HOAT_DONG")
 

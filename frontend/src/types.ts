@@ -27,6 +27,7 @@ export interface Post {
   anh_urls?: string[];
   thoi_diem_dang: string;
   ten_clb?: string | null;
+  logo_url?: string | null;
 }
 
 export interface Club {

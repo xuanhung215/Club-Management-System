@@ -148,6 +148,7 @@ def list_public_lcds(q: str | None = None, db: Session = Depends(get_db)):
                 "ma_chi_doan": cd.ma_chi_doan,
                 "ten": cd.ten,
                 "nam_hoc": cd.nam_hoc,
+                "logo_url": cd.logo_url,
                 "ten_bi_thu": (bt_sv.ho_ten if bt_sv else (bt_acc.ten_dang_nhap if bt_acc else None)),
                 "email_bi_thu": (bt_sv.email if (bt_sv and bt_sv.email) else (bt_acc.email if bt_acc else None)),
                 "so_sinh_vien": sv_counts.get(cd.ma_chi_doan, 0),
@@ -156,6 +157,81 @@ def list_public_lcds(q: str | None = None, db: Session = Depends(get_db)):
             }
         )
     return result
+
+
+@router.get("/my-lcd")
+def get_my_lcd(
+    user: TaiKhoan = Depends(require_roles("BCH_LCD")),
+    db: Session = Depends(get_db),
+):
+    from app.models.models import ChiDoan
+
+    ctx = get_user_context(db, user)
+    cd_ids = ctx.get("ma_chi_doan_list") or []
+    if not cd_ids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tài khoản BCH Liên Chi đoàn chưa được gắn với Liên Chi đoàn nào",
+        )
+    cds = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan.in_(cd_ids)).order_by(ChiDoan.ten.asc()).all()
+    if not cds:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Liên Chi đoàn")
+    return [
+        {
+            "ma_chi_doan": cd.ma_chi_doan,
+            "ten": cd.ten,
+            "nam_hoc": cd.nam_hoc,
+            "logo_url": cd.logo_url,
+            "trang_thai": cd.trang_thai,
+        }
+        for cd in cds
+    ]
+
+
+@router.put("/my-lcd")
+def update_my_lcd(
+    payload: dict,
+    user: TaiKhoan = Depends(require_roles("BCH_LCD")),
+    db: Session = Depends(get_db),
+):
+    from app.models.models import ChiDoan
+
+    ctx = get_user_context(db, user)
+    cd_ids = ctx.get("ma_chi_doan_list") or []
+    if not cd_ids:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tài khoản BCH Liên Chi đoàn chưa được gắn với Liên Chi đoàn nào",
+        )
+    target_id = payload.get("ma_chi_doan") or cd_ids[0]
+    if target_id not in cd_ids:
+        raise HTTPException(status_code=403, detail="Bạn không có quyền chỉnh sửa Liên Chi đoàn này")
+
+    cd = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == target_id).first()
+    if not cd:
+        raise HTTPException(status_code=404, detail="Không tìm thấy Liên Chi đoàn")
+
+    logo_url = payload.get("logo_url")
+    cd.logo_url = str(logo_url).strip() if logo_url and str(logo_url).strip() else None
+    db.add(
+        AuditLog(
+            ma_tai_khoan=user.ma_tai_khoan,
+            hanh_dong="CAP_NHAT_LOGO_LCD",
+            doi_tuong="CHI_DOAN",
+            ma_doi_tuong=cd.ma_chi_doan,
+            chi_tiet=f"Cập nhật logo cho {cd.ten}",
+        )
+    )
+    db.commit()
+    db.refresh(cd)
+    return {
+        "ma_chi_doan": cd.ma_chi_doan,
+        "ten": cd.ten,
+        "nam_hoc": cd.nam_hoc,
+        "logo_url": cd.logo_url,
+        "trang_thai": cd.trang_thai,
+        "message": f"Đã cập nhật logo cho {cd.ten}.",
+    }
 
 
 @router.get("/my", response_model=ClubDetail)
