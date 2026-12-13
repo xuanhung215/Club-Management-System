@@ -293,7 +293,9 @@ def list_accounts(
     accounts = query.all()
 
     sv_by_acc = {s.ma_tai_khoan: s for s in db.query(SinhVien).filter(SinhVien.ma_tai_khoan.isnot(None)).all()}
-    clubs_map = {c.ma_clb: c.ten for c in db.query(CauLacBo).all()}
+    all_clubs = db.query(CauLacBo).all()
+    clubs_map = {c.ma_clb: c.ten for c in all_clubs}
+    clb_by_chu_nhiem = {c.ma_chu_nhiem: (c.ma_clb, c.ten) for c in all_clubs if c.ma_chu_nhiem}
     all_cds = db.query(ChiDoan).all()
     cd_map = {cd.ma_chi_doan: cd.ten for cd in all_cds}
     cd_by_bi_thu: dict[int, list[str]] = {}
@@ -319,7 +321,7 @@ def list_accounts(
             ).lower()
             if kw not in hay:
                 continue
-        club_pair = tv_by_sv.get(sv.ma_sinh_vien) if sv else None
+        club_pair = clb_by_chu_nhiem.get(a.ma_tai_khoan) or (tv_by_sv.get(sv.ma_sinh_vien) if sv else None)
         result.append(
             {
                 "ma_tai_khoan": a.ma_tai_khoan,
@@ -349,6 +351,14 @@ def create_account(
     username = payload.ten_dang_nhap.strip()
     if db.query(TaiKhoan).filter(func.lower(TaiKhoan.ten_dang_nhap) == username.lower()).first():
         raise HTTPException(status_code=400, detail="Tên đăng nhập đã tồn tại")
+
+    if payload.email and payload.email.strip():
+        em_low = payload.email.strip().lower()
+        if (
+            db.query(TaiKhoan).filter(func.lower(TaiKhoan.email) == em_low).first()
+            or db.query(SinhVien).filter(func.lower(SinhVien.email) == em_low).first()
+        ):
+            raise HTTPException(status_code=400, detail="Email này đã được sử dụng bởi một tài khoản khác")
 
     role_obj = db.query(VaiTro).filter(VaiTro.ten_vai_tro == payload.vai_tro).first()
     if not role_obj:
@@ -388,6 +398,11 @@ def create_account(
                     ngay_tham_gia=date.today(),
                 )
             )
+
+    if payload.vai_tro == "BCN_CLB" and payload.ma_clb:
+        clb_assign = db.query(CauLacBo).filter(CauLacBo.ma_clb == payload.ma_clb).first()
+        if clb_assign:
+            clb_assign.ma_chu_nhiem = acc.ma_tai_khoan
 
     if payload.vai_tro == "BCH_LCD" and payload.ma_chi_doan:
         cd = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == payload.ma_chi_doan).first()
@@ -473,6 +488,17 @@ def update_account(
 
     if payload.email is not None:
         clean_email = payload.email.strip()
+        if clean_email:
+            em_low = clean_email.lower()
+            if (
+                db.query(TaiKhoan)
+                .filter(func.lower(TaiKhoan.email) == em_low, TaiKhoan.ma_tai_khoan != acc.ma_tai_khoan)
+                .first()
+                or db.query(SinhVien)
+                .filter(func.lower(SinhVien.email) == em_low, SinhVien.ma_tai_khoan != acc.ma_tai_khoan)
+                .first()
+            ):
+                raise HTTPException(status_code=400, detail="Email này đã được sử dụng bởi một tài khoản khác")
         acc.email = clean_email or None
         sv_em = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == acc.ma_tai_khoan).first()
         if sv_em:

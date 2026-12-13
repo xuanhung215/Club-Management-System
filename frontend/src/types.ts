@@ -24,6 +24,7 @@ export interface Post {
   tieu_de: string;
   noi_dung?: string | null;
   anh_bia_url?: string | null;
+  anh_urls?: string[];
   thoi_diem_dang: string;
   ten_clb?: string | null;
 }

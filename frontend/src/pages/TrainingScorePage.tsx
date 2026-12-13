@@ -247,7 +247,7 @@ export default function TrainingScorePage() {
             onClick={handlePrintPdf}
             className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/50 text-xs font-bold px-4 py-1.5 rounded-full transition"
           >
-            🖨️ In / Xuất PDF
+            In / Xuất PDF
           </button>
           {!isLocked && (
             <button

@@ -113,6 +113,7 @@ class PostOut(BaseModel):
     tieu_de: str
     noi_dung: str | None = None
     anh_bia_url: str | None = None
+    anh_urls: list[str] = []
     thoi_diem_dang: datetime
     ten_clb: str | None = None
 

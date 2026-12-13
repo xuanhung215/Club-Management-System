@@ -121,6 +121,43 @@ def list_clubs(q: str | None = None, loai_hinh: str | None = None, db: Session =
     return query.order_by(CauLacBo.ten).all()
 
 
+@router.get("/lcds")
+def list_public_lcds(q: str | None = None, db: Session = Depends(get_db)):
+    from app.models.models import ChiDoan
+
+    query = db.query(ChiDoan).filter(ChiDoan.trang_thai == "HOAT_DONG")
+    if q and q.strip():
+        query = query.filter(ChiDoan.ten.ilike(f"%{q.strip()}%"))
+    cds = query.order_by(ChiDoan.ten.asc()).all()
+
+    acc_map = {a.ma_tai_khoan: a for a in db.query(TaiKhoan).all()}
+    sv_by_acc = {s.ma_tai_khoan: s for s in db.query(SinhVien).filter(SinhVien.ma_tai_khoan.isnot(None)).all()}
+    sv_counts: dict[int, int] = {}
+    for s in db.query(SinhVien).filter(SinhVien.ma_chi_doan.isnot(None)).all():
+        sv_counts[s.ma_chi_doan] = sv_counts.get(s.ma_chi_doan, 0) + 1
+    ev_counts: dict[int, int] = {}
+    for e in db.query(HoatDong).filter(HoatDong.ma_chi_doan.isnot(None), HoatDong.trang_thai.in_(PUBLIC_EVENT_STATUSES)).all():
+        ev_counts[e.ma_chi_doan] = ev_counts.get(e.ma_chi_doan, 0) + 1
+
+    result = []
+    for cd in cds:
+        bt_acc = acc_map.get(cd.ma_bi_thu) if cd.ma_bi_thu else None
+        bt_sv = sv_by_acc.get(cd.ma_bi_thu) if cd.ma_bi_thu else None
+        result.append(
+            {
+                "ma_chi_doan": cd.ma_chi_doan,
+                "ten": cd.ten,
+                "nam_hoc": cd.nam_hoc,
+                "ten_bi_thu": (bt_sv.ho_ten if bt_sv else (bt_acc.ten_dang_nhap if bt_acc else None)),
+                "email_bi_thu": (bt_sv.email if (bt_sv and bt_sv.email) else (bt_acc.email if bt_acc else None)),
+                "so_sinh_vien": sv_counts.get(cd.ma_chi_doan, 0),
+                "so_su_kien": ev_counts.get(cd.ma_chi_doan, 0),
+                "trang_thai": cd.trang_thai,
+            }
+        )
+    return result
+
+
 @router.get("/my", response_model=ClubDetail)
 def get_my_club(
     user: TaiKhoan = Depends(require_roles("BCN_CLB")),

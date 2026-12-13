@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.security import decode_access_token
-from app.models.models import ChiDoan, SinhVien, TaiKhoan, ThanhVienCLB
+from app.models.models import CauLacBo, ChiDoan, SinhVien, TaiKhoan, ThanhVienCLB
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -56,14 +56,23 @@ def get_user_context(db: Session, user: TaiKhoan) -> dict:
     ma_clb = None
     ma_chi_doan = sv.ma_chi_doan if sv else None
     ma_chi_doan_list: list[int] = [ma_chi_doan] if ma_chi_doan is not None else []
-    if role == "BCN_CLB" and sv:
-        tv = (
-            db.query(ThanhVienCLB)
-            .filter(ThanhVienCLB.ma_sinh_vien == sv.ma_sinh_vien, ThanhVienCLB.trang_thai == "DANG_HOAT_DONG")
+    if role == "BCN_CLB":
+        clb_owned = (
+            db.query(CauLacBo)
+            .filter(CauLacBo.ma_chu_nhiem == user.ma_tai_khoan)
+            .order_by(CauLacBo.ma_clb.asc())
             .first()
         )
-        if tv:
-            ma_clb = tv.ma_clb
+        if clb_owned:
+            ma_clb = clb_owned.ma_clb
+        elif sv:
+            tv = (
+                db.query(ThanhVienCLB)
+                .filter(ThanhVienCLB.ma_sinh_vien == sv.ma_sinh_vien, ThanhVienCLB.trang_thai == "DANG_HOAT_DONG")
+                .first()
+            )
+            if tv:
+                ma_clb = tv.ma_clb
     if role == "BCH_LCD":
         cds = db.query(ChiDoan).filter(ChiDoan.ma_bi_thu == user.ma_tai_khoan).all()
         if cds:

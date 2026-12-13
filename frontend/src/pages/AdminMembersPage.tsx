@@ -392,7 +392,7 @@ export default function AdminMembersPage() {
               <strong>
                 {transferTarget.ho_ten} ({transferTarget.mssv})
               </strong>{" "}
-              tới <strong>BCH Đoàn Học viện</strong> xét duyệt (theo Sơ đồ 2.4.1).
+              tới <strong>BCH Đoàn Học viện</strong> xét duyệt.
             </p>
             <div className="bg-ptit-pink/50 border border-ptit-salmon rounded-xl p-3 text-xs text-ptit-redDark space-y-1">
               <div>• Sau khi BCH Đoàn Học viện phê duyệt, tài khoản mới sẽ được nâng lên <strong>Ban Chủ Nhiệm CLB</strong>.</div>

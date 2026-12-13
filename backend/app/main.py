@@ -50,6 +50,8 @@ def on_startup():
         conn.execute(text("ALTER TABLE bai_dang_clb ADD COLUMN IF NOT EXISTS ma_chi_doan BIGINT"))
         conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS kinh_phi_du_kien NUMERIC(14, 0)"))
         conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS teptin_ke_hoach_url VARCHAR(500)"))
+        conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS ma_chu_nhiem BIGINT"))
+        conn.execute(text("ALTER TABLE bai_dang_clb ADD COLUMN IF NOT EXISTS anh_dinh_kem TEXT"))
 
 
 app.include_router(auth.router)

@@ -7,6 +7,7 @@ import { CLUB_CATEGORY_LABELS, formatClubCategory, getErrorMessage } from "../ut
 const CATEGORY_OPTIONS = [
   { key: "", label: "Tất cả" },
   ...Object.entries(CLUB_CATEGORY_LABELS).map(([key, label]) => ({ key, label })),
+  { key: "LCD", label: "Liên Chi đoàn" },
 ];
 
 function getClubMonogram(name: string): string {
@@ -19,10 +20,23 @@ function getClubMonogram(name: string): string {
     .toUpperCase();
 }
 
+interface LcdItem {
+  ma_chi_doan: number;
+  ten: string;
+  nam_hoc: string;
+  ten_bi_thu: string | null;
+  email_bi_thu: string | null;
+  so_sinh_vien: number;
+  so_su_kien: number;
+  trang_thai: string;
+}
+
 export default function ClubsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQ = searchParams.get("q") || "";
   const [clubs, setClubs] = useState<Club[]>([]);
+  const [lcds, setLcds] = useState<LcdItem[]>([]);
+  const [selectedLcd, setSelectedLcd] = useState<LcdItem | null>(null);
   const [q, setQ] = useState(initialQ);
   const [category, setCategory] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -68,12 +82,21 @@ export default function ClubsPage() {
 
   const load = useCallback((keyword: string, loaiHinh: string) => {
     setLoading(true);
-    const params: Record<string, string> = {};
-    if (keyword.trim()) params.q = keyword.trim();
-    if (loaiHinh) params.loai_hinh = loaiHinh;
-    api
-      .get<Club[]>("/clubs", { params })
-      .then((r) => setClubs(r.data))
+    const clubParams: Record<string, string> = {};
+    if (keyword.trim()) clubParams.q = keyword.trim();
+    if (loaiHinh && loaiHinh !== "LCD") clubParams.loai_hinh = loaiHinh;
+    const lcdParams: Record<string, string> = {};
+    if (keyword.trim()) lcdParams.q = keyword.trim();
+    Promise.all([
+      loaiHinh === "LCD" ? Promise.resolve({ data: [] as Club[] }) : api.get<Club[]>("/clubs", { params: clubParams }),
+      loaiHinh && loaiHinh !== "LCD"
+        ? Promise.resolve({ data: [] as LcdItem[] })
+        : api.get<LcdItem[]>("/clubs/lcds", { params: lcdParams }),
+    ])
+      .then(([rClubs, rLcds]) => {
+        setClubs(rClubs.data);
+        setLcds(rLcds.data);
+      })
       .finally(() => setLoading(false));
   }, []);
 
@@ -182,19 +205,19 @@ export default function ClubsPage() {
         </button>
       </div>
 
-      {/* Khung hồng phấn #FAD7D7 chứa lưới 4 cột logo tròn trắng lớn */}
+      {/* Khung hồng phấn #FAD7D7 chứa lưới 4 cột logo tròn trắng lớn (CLB & Liên Chi đoàn) */}
       <div className="bg-ptit-pink px-6 sm:px-10 py-10 min-h-[420px]">
         {loading ? (
-          <div className="text-center text-gray-700 py-16 text-sm">Đang tải danh sách Câu lạc bộ...</div>
-        ) : clubs.length === 0 ? (
+          <div className="text-center text-gray-700 py-16 text-sm">Đang tải danh sách đơn vị...</div>
+        ) : clubs.length === 0 && lcds.length === 0 ? (
           <div className="text-center text-gray-700 py-16 text-sm">
-            Không tìm thấy Câu lạc bộ, Đội, Nhóm phù hợp.
+            Không tìm thấy Câu lạc bộ, Đội, Nhóm hoặc Liên Chi đoàn phù hợp.
           </div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-x-8 gap-y-10">
             {clubs.map((c) => (
               <Link
-                key={c.ma_clb}
+                key={`clb-${c.ma_clb}`}
                 to={`/clubs/${c.ma_clb}`}
                 className="flex flex-col items-center text-center group"
               >
@@ -217,9 +240,75 @@ export default function ClubsPage() {
                 </h3>
               </Link>
             ))}
+
+            {lcds.map((cd) => (
+              <button
+                key={`lcd-${cd.ma_chi_doan}`}
+                type="button"
+                onClick={() => setSelectedLcd(cd)}
+                className="flex flex-col items-center text-center group"
+              >
+                <div className="w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-white shadow-sm flex flex-col items-center justify-center overflow-hidden border border-white group-hover:scale-105 group-hover:shadow-md transition-all duration-200">
+                  <span className="text-2xl sm:text-3xl font-black text-ptit-red tracking-tight">
+                    {getClubMonogram(cd.ten.replace(/^LCĐ\s+/i, ""))}
+                  </span>
+                  <span className="text-[10px] font-semibold text-gray-500 uppercase mt-1 px-2 truncate max-w-full">
+                    Liên Chi đoàn
+                  </span>
+                </div>
+                <h3 className="mt-3.5 text-[14px] sm:text-[16px] font-extrabold text-gray-900 uppercase tracking-tight leading-snug group-hover:text-ptit-red transition">
+                  {cd.ten}
+                </h3>
+              </button>
+            ))}
           </div>
         )}
       </div>
+
+      {/* Modal xem thông tin nhanh Liên Chi đoàn */}
+      {selectedLcd && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setSelectedLcd(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-ptit-red uppercase">{selectedLcd.ten}</h2>
+              <button type="button" onClick={() => setSelectedLcd(null)} className="text-gray-500 hover:text-ptit-red font-bold">
+                ✕
+              </button>
+            </div>
+            <div className="space-y-2 text-sm text-gray-700 bg-ptit-surface rounded-xl p-4 border">
+              <div>
+                <strong>Năm học:</strong> {selectedLcd.nam_hoc}
+              </div>
+              <div>
+                <strong>Bí thư phụ trách:</strong> {selectedLcd.ten_bi_thu || "Chưa phân công"}
+              </div>
+              {selectedLcd.email_bi_thu && (
+                <div>
+                  <strong>Email liên hệ:</strong> {selectedLcd.email_bi_thu}
+                </div>
+              )}
+              <div>
+                <strong>Quy mô:</strong> {selectedLcd.so_sinh_vien} sinh viên • {selectedLcd.so_su_kien} sự kiện công khai
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedLcd(null)}
+                className="px-5 py-2 rounded-full bg-ptit-red text-white text-xs font-bold"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Đề xuất thành lập CLB mới gửi BCH Đoàn Học viện */}
       {proposeOpen && (
@@ -286,7 +375,7 @@ export default function ClubsPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full">
-                  {uploadingProposal ? "Đang tải..." : "📄 Đính kèm Đề án thành lập (PDF/Ảnh)"}
+                  {uploadingProposal ? "Đang tải..." : "Đính kèm Đề án thành lập (PDF/Ảnh)"}
                   <input
                     type="file"
                     accept=".pdf,image/png,image/jpeg,image/webp"

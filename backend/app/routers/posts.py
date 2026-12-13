@@ -1,3 +1,5 @@
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -8,12 +10,48 @@ from app.models.models import AuditLog, BaiDangCLB, CauLacBo, ChiDoan, TaiKhoan
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
 
+MAX_IMAGES_PER_POST = 5
+
 
 class UnitPostCreate(BaseModel):
     tieu_de: str = Field(..., min_length=3, max_length=255)
     noi_dung: str = Field(..., min_length=5)
     anh_bia_url: str | None = None
-    ma_chi_doan: int | None = None  # Dành cho BCH_LCD nếu phụ trách nhiều LCĐ
+    anh_urls: list[str] | None = None
+    ma_chi_doan: int | None = None
+
+
+def _parse_images(p: BaiDangCLB) -> list[str]:
+    urls: list[str] = []
+    if p.anh_dinh_kem:
+        try:
+            parsed = json.loads(p.anh_dinh_kem)
+            if isinstance(parsed, list):
+                urls = [str(u).strip() for u in parsed if str(u).strip()]
+        except Exception:
+            urls = []
+    if not urls and p.anh_bia_url:
+        urls = [p.anh_bia_url]
+    return urls[:MAX_IMAGES_PER_POST]
+
+
+def _normalize_images(anh_urls: list[str] | None, anh_bia_url: str | None) -> tuple[str | None, str | None]:
+    cleaned: list[str] = []
+    if anh_urls:
+        for u in anh_urls:
+            s = (u or "").strip()
+            if s and s not in cleaned:
+                cleaned.append(s)
+    elif anh_bia_url and anh_bia_url.strip():
+        cleaned.append(anh_bia_url.strip())
+    if len(cleaned) > MAX_IMAGES_PER_POST:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Mỗi bài viết chỉ được đính kèm tối đa {MAX_IMAGES_PER_POST} ảnh",
+        )
+    cover = cleaned[0] if cleaned else None
+    raw_json = json.dumps(cleaned) if cleaned else None
+    return cover, raw_json
 
 
 @router.get("/my")
@@ -58,6 +96,7 @@ def list_my_unit_posts(
                 "tieu_de": p.tieu_de,
                 "noi_dung": p.noi_dung,
                 "anh_bia_url": p.anh_bia_url,
+                "anh_urls": _parse_images(p),
                 "trang_thai": p.trang_thai,
                 "thoi_diem_dang": p.thoi_diem_dang,
                 "ten_don_vi": (
@@ -99,13 +138,15 @@ def create_my_unit_post(
         cd = db.query(ChiDoan).filter(ChiDoan.ma_chi_doan == ma_chi_doan).first()
         ten_don_vi = cd.ten if cd else f"LCĐ #{ma_chi_doan}"
 
+    cover, raw_json = _normalize_images(payload.anh_urls, payload.anh_bia_url)
     post = BaiDangCLB(
         ma_clb=ma_clb,
         ma_chi_doan=ma_chi_doan,
         ma_nguoi_tao=user.ma_tai_khoan,
         tieu_de=payload.tieu_de.strip(),
         noi_dung=payload.noi_dung.strip(),
-        anh_bia_url=(payload.anh_bia_url or "").strip() or None,
+        anh_bia_url=cover,
+        anh_dinh_kem=raw_json,
         trang_thai="DA_DANG",
     )
     db.add(post)
@@ -148,8 +189,10 @@ def update_my_unit_post(
 
     post.tieu_de = payload.tieu_de.strip()
     post.noi_dung = payload.noi_dung.strip()
-    if payload.anh_bia_url is not None:
-        post.anh_bia_url = payload.anh_bia_url.strip() or None
+    if payload.anh_urls is not None or payload.anh_bia_url is not None:
+        cover, raw_json = _normalize_images(payload.anh_urls, payload.anh_bia_url)
+        post.anh_bia_url = cover
+        post.anh_dinh_kem = raw_json
 
     db.add(
         AuditLog(

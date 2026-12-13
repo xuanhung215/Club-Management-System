@@ -330,6 +330,7 @@ def review_unit_request(
             ten=(req.ten_don_vi_de_xuat or "CLB Mới").strip(),
             loai_hinh=req.loai_hinh or "HOC_THUAT",
             mo_ta=req.mo_ta,
+            ma_chu_nhiem=req.ma_nguoi_gui,
             trang_thai="HOAT_DONG",
         )
         db.add(clb)

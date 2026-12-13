@@ -76,6 +76,7 @@ class CauLacBo(Base):
     anh_bia_url: Mapped[str | None] = mapped_column(String(500))
     lien_he: Mapped[str | None] = mapped_column(String(255))
     dia_diem: Mapped[str | None] = mapped_column(String(255))
+    ma_chu_nhiem: Mapped[int | None] = mapped_column(ForeignKey("tai_khoan.ma_tai_khoan"), index=True)
     trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="HOAT_DONG")
 
 
@@ -274,6 +275,7 @@ class BaiDangCLB(Base):
     tieu_de: Mapped[str] = mapped_column(String(255), nullable=False)
     noi_dung: Mapped[str | None] = mapped_column(Text)
     anh_bia_url: Mapped[str | None] = mapped_column(String(500))
+    anh_dinh_kem: Mapped[str | None] = mapped_column(Text)  # JSON array of image URLs
     trang_thai: Mapped[str] = mapped_column(String(20), nullable=False, default="DA_DANG")
     thoi_diem_dang: Mapped[datetime] = mapped_column(DateTime, nullable=False, server_default=func.now())
 

@@ -57,7 +57,7 @@ const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     to: "/admin/system",
-    label: "Quản trị Hệ thống & Dashboard",
+    label: "Quản trị Hệ thống",
     roles: ["ADMIN_DOAN"],
   },
 ];

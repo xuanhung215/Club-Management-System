@@ -202,7 +202,7 @@ export default function AdminReviewRequestsPage() {
                           rel="noreferrer"
                           className="text-ptit-red font-bold hover:underline inline-flex items-center gap-1"
                         >
-                          {isPdf ? "📄 Xem tệp PDF đính kèm" : "🖼️ Xem ảnh minh chứng đính kèm"}
+                          {isPdf ? "Xem tệp PDF đính kèm" : "Xem ảnh minh chứng đính kèm"}
                         </a>
                       )}
                     </div>

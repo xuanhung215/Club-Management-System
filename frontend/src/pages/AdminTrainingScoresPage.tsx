@@ -843,7 +843,7 @@ export default function AdminTrainingScoresPage() {
               Đề nghị bàn giao Bí thư Chi đoàn
             </h2>
             <p className="text-xs text-gray-600 leading-relaxed">
-              Đề nghị sẽ được gửi lên <strong>BCH Đoàn Học viện</strong> xét duyệt (theo Sơ đồ 2.4.1). Khi được duyệt, hệ thống tự động nâng quyền người mới và thu hồi quyền Bí thư cũ nếu không còn phụ trách Chi đoàn nào.
+              Đề nghị sẽ được gửi lên <strong>BCH Đoàn Học viện</strong> xét duyệt. Khi được duyệt, hệ thống tự động nâng quyền người mới và thu hồi quyền Bí thư cũ nếu không còn phụ trách Liên Chi đoàn nào.
             </p>
             <form onSubmit={submitLcdHandover} className="space-y-3">
               <div>

@@ -97,6 +97,22 @@ def update_my_email(
     if "@" not in clean or "." not in clean.split("@")[-1] or len(clean) < 5:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Địa chỉ email không hợp lệ")
 
+    dup_tk = (
+        db.query(TaiKhoan)
+        .filter(func.lower(TaiKhoan.email) == clean.lower(), TaiKhoan.ma_tai_khoan != user.ma_tai_khoan)
+        .first()
+    )
+    dup_sv = (
+        db.query(SinhVien)
+        .filter(func.lower(SinhVien.email) == clean.lower(), SinhVien.ma_tai_khoan != user.ma_tai_khoan)
+        .first()
+    )
+    if dup_tk or dup_sv:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Email này đã được sử dụng bởi một tài khoản khác",
+        )
+
     user.email = clean
     sv = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == user.ma_tai_khoan).first()
     if sv:

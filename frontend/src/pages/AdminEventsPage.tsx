@@ -448,7 +448,7 @@ export default function AdminEventsPage() {
                               rel="noreferrer"
                               className="text-ptit-red font-bold hover:underline"
                             >
-                              📄 Xem tệp kế hoạch / Dự trù ↗
+                              Xem tệp kế hoạch / Dự trù ↗
                             </a>
                           )}
                         </div>
@@ -460,7 +460,7 @@ export default function AdminEventsPage() {
                       )}
                       {ev.canh_bao_trung_lich.length > 0 && (
                         <div className="mt-1.5 text-xs bg-amber-100 border border-amber-400 text-amber-900 rounded-lg px-2.5 py-1.5 font-semibold">
-                          ⚠ Trùng lịch & địa điểm với: {ev.canh_bao_trung_lich.map((c) => c.ten).join(", ")}
+                          Trùng lịch & địa điểm với: {ev.canh_bao_trung_lich.map((c) => c.ten).join(", ")}
                         </div>
                       )}
                     </td>
@@ -679,7 +679,7 @@ export default function AdminEventsPage() {
                   </label>
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-2 rounded-xl transition">
-                      {uploadingPlan ? "Đang tải lên..." : "📄 Tải tệp kế hoạch (PDF/Ảnh)"}
+                      {uploadingPlan ? "Đang tải lên..." : "Tải tệp kế hoạch (PDF/Ảnh)"}
                       <input
                         type="file"
                         accept=".pdf,image/png,image/jpeg,image/webp"

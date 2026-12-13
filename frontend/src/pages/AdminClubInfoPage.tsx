@@ -512,7 +512,7 @@ export default function AdminClubInfoPage() {
               </div>
               <div className="flex items-center gap-3">
                 <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full">
-                  {uploadingStatusFile ? "Đang tải..." : "📄 Đính kèm Biên bản (PDF/Ảnh)"}
+                  {uploadingStatusFile ? "Đang tải..." : "Đính kèm Biên bản (PDF/Ảnh)"}
                   <input
                     type="file"
                     accept=".pdf,image/png,image/jpeg,image/webp"

@@ -57,7 +57,8 @@ export default function HomePage() {
           posts.map((p) => {
             const isOpen = !!expanded[p.ma_bai_dang];
             const hasMore = (p.noi_dung || "").length > 90;
-            const coverSrc = resolveMediaUrl(p.anh_bia_url);
+            const rawImgs = p.anh_urls && p.anh_urls.length > 0 ? p.anh_urls : p.anh_bia_url ? [p.anh_bia_url] : [];
+            const galleryUrls = rawImgs.map((u) => resolveMediaUrl(u)).filter(Boolean) as string[];
 
             return (
               <article key={p.ma_bai_dang} className="bg-ptit-gray overflow-hidden">
@@ -113,24 +114,37 @@ export default function HomePage() {
                   )}
                 </div>
 
-                {coverSrc ? (
-                  <div className="w-full bg-white">
+                {galleryUrls.length === 1 ? (
+                  <a href={galleryUrls[0]} target="_blank" rel="noreferrer" className="block w-full bg-white">
                     <img
-                      src={coverSrc}
+                      src={galleryUrls[0]}
                       alt={p.tieu_de}
                       className="w-full max-h-[460px] object-cover block"
                     />
+                  </a>
+                ) : galleryUrls.length > 1 ? (
+                  <div
+                    className={`grid gap-1 bg-white p-1 ${
+                      galleryUrls.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"
+                    }`}
+                  >
+                    {galleryUrls.map((src, idx) => (
+                      <a
+                        key={`${src}-${idx}`}
+                        href={src}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block overflow-hidden bg-gray-100"
+                      >
+                        <img
+                          src={src}
+                          alt={`${p.tieu_de} - Ảnh ${idx + 1}`}
+                          className="w-full h-56 sm:h-64 object-cover hover:opacity-95 transition"
+                        />
+                      </a>
+                    ))}
                   </div>
-                ) : (
-                  <div className="h-44 bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 border-t border-gray-300/60 flex flex-col items-center justify-center text-gray-500 text-xs">
-                    <svg className="w-8 h-8 text-gray-400 mb-1.5" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                      <rect x="3" y="5" width="18" height="14" rx="2" />
-                      <circle cx="8.5" cy="10" r="1.5" />
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M21 15l-5-5-6 6-3-3-4 4" />
-                    </svg>
-                    <span>Hình ảnh hoạt động do {p.ten_clb || "CLB"} đăng tải</span>
-                  </div>
-                )}
+                ) : null}
               </article>
             );
           })

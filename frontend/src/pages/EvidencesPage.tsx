@@ -199,7 +199,7 @@ export default function EvidencesPage() {
                 />
               ) : file ? (
                 <div className="inline-block bg-ptit-gray rounded-lg px-4 py-2 text-xs font-bold text-gray-800">
-                  📄 {file.name} ({(file.size / 1024).toFixed(0)} KB)
+                  {file.name} ({(file.size / 1024).toFixed(0)} KB)
                 </div>
               ) : (
                 <div className="h-20 max-w-[240px] mx-auto rounded-lg border-2 border-dashed border-gray-300 flex flex-col items-center justify-center text-xs text-gray-500 hover:border-ptit-red hover:text-ptit-red transition">

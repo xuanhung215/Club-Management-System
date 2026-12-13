@@ -793,7 +793,7 @@ export default function AdminSystemPage() {
                         {ur.ly_do_tu_choi && <div className="text-ptit-red font-semibold">Từ chối: {ur.ly_do_tu_choi}</div>}
                         {fileUrl && (
                           <a href={fileUrl} target="_blank" rel="noreferrer" className="text-ptit-red font-bold hover:underline inline-block">
-                            📄 Xem hồ sơ đính kèm ↗
+                            Xem hồ sơ đính kèm ↗
                           </a>
                         )}
                       </div>

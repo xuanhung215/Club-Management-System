@@ -44,6 +44,7 @@ export default function AdminRoleRequestsPage() {
   const [hoType, setHoType] = useState<"CLB" | "CHI_DOAN">("CHI_DOAN");
   const [hoUnitId, setHoUnitId] = useState("");
   const [hoTargetAcc, setHoTargetAcc] = useState("");
+  const [hoSearch, setHoSearch] = useState("");
   const [hoReason, setHoReason] = useState("");
 
   const loadData = useCallback(() => {
@@ -142,8 +143,12 @@ export default function AdminRoleRequestsPage() {
   const filtered = filter === "ALL" ? items : items.filter((x) => x.trang_thai === filter);
   const pendingCount = items.filter((x) => x.trang_thai === "CHO_DUYET").length;
   const candidatePool = (options?.candidates || []).filter((c) => {
-    if (hoType === "CLB") return c.has_sv;
-    if (hoUnitId) return c.ma_chi_doan === Number(hoUnitId);
+    if (hoType === "CLB" && !c.has_sv) return false;
+    if (hoType === "CHI_DOAN" && hoUnitId && c.ma_chi_doan !== Number(hoUnitId)) return false;
+    const kw = hoSearch.trim().toLowerCase();
+    if (kw) {
+      return `${c.ho_ten} ${c.mssv || ""} ${c.ten_dang_nhap}`.toLowerCase().includes(kw);
+    }
     return true;
   });
 
@@ -155,7 +160,7 @@ export default function AdminRoleRequestsPage() {
             Xét duyệt Chức vụ & Bàn giao Nhiệm kỳ (BCH Đoàn)
           </h1>
           <p className="text-sm text-gray-600 mt-0.5">
-            Phê duyệt đề nghị xác nhận/bàn giao chức vụ Chủ nhiệm CLB & Bí thư Liên Chi đoàn (Sơ đồ 2.4.1) hoặc chủ động bàn giao khi thay đổi nhiệm kỳ.
+            Phê duyệt đề nghị xác nhận/bàn giao chức vụ Chủ nhiệm CLB & Bí thư Liên Chi đoàn hoặc chủ động bàn giao khi thay đổi nhiệm kỳ.
           </p>
         </div>
         {pendingCount > 0 && (
@@ -342,7 +347,15 @@ export default function AdminRoleRequestsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Tài khoản nhận chức vụ mới</label>
+            <label className="block text-xs font-bold text-gray-700 mb-1">
+              Tài khoản nhận chức vụ mới ({candidatePool.length})
+            </label>
+            <input
+              value={hoSearch}
+              onChange={(e) => setHoSearch(e.target.value)}
+              placeholder="Tìm theo MSSV, họ tên, username..."
+              className="w-full border border-gray-300 rounded-xl px-3 py-1.5 text-xs mb-1.5 focus:outline-none focus:border-ptit-red"
+            />
             <select
               required
               value={hoTargetAcc}

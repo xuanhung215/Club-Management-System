@@ -127,7 +127,31 @@ def execute_role_handover(
                 )
             )
 
-        # 2) Nâng quyền người mới & cập nhật ThanhVienCLB
+        # 1b) Nếu CLB đang có ma_chu_nhiem là tài khoản đơn vị cũ (không có SinhVien) -> thu hồi quyền BCN_CLB
+        if clb.ma_chu_nhiem and clb.ma_chu_nhiem != target_acc.ma_tai_khoan:
+            old_owner = db.query(TaiKhoan).filter(TaiKhoan.ma_tai_khoan == clb.ma_chu_nhiem).first()
+            if old_owner and old_owner.ma_vai_tro == bcn_role.ma_vai_tro:
+                other_owned = (
+                    db.query(CauLacBo)
+                    .filter(CauLacBo.ma_chu_nhiem == old_owner.ma_tai_khoan, CauLacBo.ma_clb != clb.ma_clb)
+                    .first()
+                )
+                if not other_owned:
+                    old_owner.ma_vai_tro = sv_role.ma_vai_tro
+                    has_sv_profile = (
+                        db.query(SinhVien.ma_sinh_vien)
+                        .filter(SinhVien.ma_tai_khoan == old_owner.ma_tai_khoan)
+                        .first()
+                    )
+                    if not has_sv_profile:
+                        old_owner.trang_thai = "KHOA"
+                    if old_owner.ten_dang_nhap not in old_names:
+                        old_names.append(
+                            f"{old_owner.ten_dang_nhap} (đã khóa TK tạm)" if not has_sv_profile else old_owner.ten_dang_nhap
+                        )
+
+        # 2) Nâng quyền người mới & cập nhật CauLacBo.ma_chu_nhiem + ThanhVienCLB
+        clb.ma_chu_nhiem = target_acc.ma_tai_khoan
         if target_acc.ma_vai_tro != doan_role.ma_vai_tro:
             target_acc.ma_vai_tro = bcn_role.ma_vai_tro
         tv = (
@@ -192,7 +216,16 @@ def execute_role_handover(
                 )
                 if not still_other_cd and old_acc.ma_vai_tro == lcd_role.ma_vai_tro:
                     old_acc.ma_vai_tro = sv_role.ma_vai_tro
-                    old_info = f" (đã thu hồi quyền BCH_LCD của {old_acc.ten_dang_nhap})"
+                    has_sv_profile = (
+                        db.query(SinhVien.ma_sinh_vien)
+                        .filter(SinhVien.ma_tai_khoan == old_acc.ma_tai_khoan)
+                        .first()
+                    )
+                    if not has_sv_profile:
+                        old_acc.trang_thai = "KHOA"
+                        old_info = f" (đã thu hồi quyền & tự động khóa tài khoản tạm {old_acc.ten_dang_nhap})"
+                    else:
+                        old_info = f" (đã thu hồi quyền BCH_LCD của {old_acc.ten_dang_nhap})"
                 else:
                     old_info = f" (chuyển từ {old_acc.ten_dang_nhap})"
                 db.add(

@@ -353,12 +353,13 @@ def list_students_for_review(
     cd_map = {c.ma_chi_doan: c.ten for c in chi_doans}
 
     q = db.query(SinhVien)
-    if ctx["vai_tro"] == "BCH_LCD":
-        q = q.filter(SinhVien.ma_chi_doan.in_(allowed_cd_ids or [-1]))
     if ma_chi_doan is not None:
         if ctx["vai_tro"] == "BCH_LCD" and ma_chi_doan not in allowed_cd_ids:
-            raise HTTPException(status_code=403, detail="Bạn không quản lý Chi đoàn này")
+            raise HTTPException(status_code=403, detail="Bạn không quản lý Liên Chi đoàn này")
         q = q.filter(SinhVien.ma_chi_doan == ma_chi_doan)
+    else:
+        effective_cd = allowed_cd_ids[0] if allowed_cd_ids else -1
+        q = q.filter(SinhVien.ma_chi_doan == effective_cd)
 
     students = q.order_by(SinhVien.ma_chi_doan.asc(), SinhVien.mssv.asc()).all()
 

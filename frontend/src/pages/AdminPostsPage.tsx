@@ -13,10 +13,13 @@ interface UnitPostItem {
   tieu_de: string;
   noi_dung: string;
   anh_bia_url?: string | null;
+  anh_urls?: string[];
   trang_thai: string;
   thoi_diem_dang: string;
   ten_don_vi: string;
 }
+
+const MAX_IMAGES = 5;
 
 export default function AdminPostsPage() {
   const [units, setUnits] = useState<UnitOption[]>([]);
@@ -31,7 +34,7 @@ export default function AdminPostsPage() {
   const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [tieuDe, setTieuDe] = useState("");
   const [noiDung, setNoiDung] = useState("");
-  const [anhBiaUrl, setAnhBiaUrl] = useState("");
+  const [anhUrls, setAnhUrls] = useState<string[]>([]);
 
   const loadData = useCallback(() => {
     setLoading(true);
@@ -52,19 +55,35 @@ export default function AdminPostsPage() {
     loadData();
   }, [loadData]);
 
-  const onImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const onImagesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+
+    const remaining = MAX_IMAGES - anhUrls.length;
+    if (remaining <= 0) {
+      setErr(`Mỗi bài đăng chỉ được đính kèm tối đa ${MAX_IMAGES} ảnh.`);
+      return;
+    }
+    const picked = files.slice(0, remaining);
     setUploading(true);
     setErr("");
     try {
-      const url = await uploadImage(file, "posts");
-      setAnhBiaUrl(url);
+      const uploaded: string[] = [];
+      for (const f of picked) {
+        const url = await uploadImage(f, "posts");
+        uploaded.push(url);
+      }
+      setAnhUrls((prev) => [...prev, ...uploaded].slice(0, MAX_IMAGES));
     } catch (error: unknown) {
       setErr(getErrorMessage(error, "Tải ảnh bài đăng thất bại."));
     } finally {
       setUploading(false);
     }
+  };
+
+  const removeImage = (idx: number) => {
+    setAnhUrls((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -81,7 +100,8 @@ export default function AdminPostsPage() {
       const payload = {
         tieu_de: tieuDe.trim(),
         noi_dung: noiDung.trim(),
-        anh_bia_url: anhBiaUrl || null,
+        anh_bia_url: anhUrls[0] || null,
+        anh_urls: anhUrls,
         ma_chi_doan: unitObj?.loai === "CHI_DOAN" ? unitObj.id : null,
       };
       const res = editingPostId
@@ -91,7 +111,7 @@ export default function AdminPostsPage() {
       setEditingPostId(null);
       setTieuDe("");
       setNoiDung("");
-      setAnhBiaUrl("");
+      setAnhUrls([]);
       loadData();
     } catch (error: unknown) {
       setErr(getErrorMessage(error, editingPostId ? "Cập nhật bài viết thất bại." : "Đăng bài thất bại."));
@@ -104,7 +124,7 @@ export default function AdminPostsPage() {
     setEditingPostId(p.ma_bai_dang);
     setTieuDe(p.tieu_de);
     setNoiDung(p.noi_dung);
-    setAnhBiaUrl(p.anh_bia_url || "");
+    setAnhUrls(p.anh_urls && p.anh_urls.length > 0 ? p.anh_urls : p.anh_bia_url ? [p.anh_bia_url] : []);
     setMsg("");
     setErr("");
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -114,7 +134,7 @@ export default function AdminPostsPage() {
     setEditingPostId(null);
     setTieuDe("");
     setNoiDung("");
-    setAnhBiaUrl("");
+    setAnhUrls([]);
   };
 
   const handleDelete = async (postId: number) => {
@@ -137,7 +157,7 @@ export default function AdminPostsPage() {
           Quản lý Bài đăng Trang chủ ({units.map((u) => u.ten).join(", ") || "Đơn vị"})
         </h1>
         <p className="text-sm text-gray-600 mt-0.5">
-          Đăng tải tin tức, thông báo hoạt động và hình ảnh của CLB / Liên Chi đoàn hiển thị trực tiếp lên Trang chủ Cổng Sinh viên.
+          Đăng tải tin tức, thông báo hoạt động và bộ ảnh (tối đa {MAX_IMAGES} ảnh/bài) hiển thị trực tiếp lên Trang chủ Cổng Sinh viên.
         </p>
       </div>
 
@@ -148,7 +168,7 @@ export default function AdminPostsPage() {
       )}
       {msg && (
         <div className="bg-green-50 border border-green-300 text-green-800 rounded-xl px-4 py-3 text-sm font-medium">
-          ✓ {msg}
+          {msg}
         </div>
       )}
 
@@ -156,7 +176,7 @@ export default function AdminPostsPage() {
       <form onSubmit={handleSubmit} className="bg-white border border-gray-300 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-extrabold text-ptit-red uppercase">
-            {editingPostId ? `✎ Chỉnh sửa bài đăng #${editingPostId}` : "+ Tạo bài đăng mới"}
+            {editingPostId ? `Chỉnh sửa bài đăng #${editingPostId}` : "+ Tạo bài đăng mới"}
           </h2>
           {editingPostId && (
             <button
@@ -209,37 +229,53 @@ export default function AdminPostsPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-4 py-2 rounded-full transition">
-              {uploading ? "Đang tải ảnh..." : "📷 Chọn ảnh bìa bài đăng"}
-              <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onImageChange} className="hidden" />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <label
+              className={`cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-4 py-2 rounded-full transition ${
+                anhUrls.length >= MAX_IMAGES ? "opacity-45 pointer-events-none" : ""
+              }`}
+            >
+              {uploading ? "Đang tải ảnh..." : `Chọn ảnh đính kèm (${anhUrls.length}/${MAX_IMAGES})`}
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp"
+                onChange={onImagesChange}
+                className="hidden"
+              />
             </label>
-            {anhBiaUrl && (
-              <div className="flex items-center gap-2">
-                <img
-                  src={resolveMediaUrl(anhBiaUrl) || ""}
-                  alt="Preview"
-                  className="h-12 w-20 rounded-lg object-cover border"
-                />
-                <button
-                  type="button"
-                  onClick={() => setAnhBiaUrl("")}
-                  className="text-xs text-gray-500 hover:text-ptit-red font-bold"
-                >
-                  Xóa ảnh
-                </button>
-              </div>
-            )}
+
+            <button
+              type="submit"
+              disabled={saving || uploading}
+              className="bg-ptit-red hover:bg-ptit-redDark text-white font-bold text-sm px-7 py-2.5 rounded-full shadow-xs transition disabled:opacity-50"
+            >
+              {saving ? "Đang lưu..." : editingPostId ? "Lưu thay đổi bài viết" : "Đăng bài lên Trang chủ"}
+            </button>
           </div>
 
-          <button
-            type="submit"
-            disabled={saving || uploading}
-            className="bg-ptit-red hover:bg-ptit-redDark text-white font-bold text-sm px-7 py-2.5 rounded-full shadow-xs transition disabled:opacity-50"
-          >
-            {saving ? "Đang lưu..." : editingPostId ? "Lưu thay đổi bài viết" : "Đăng bài lên Trang chủ"}
-          </button>
+          {anhUrls.length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              {anhUrls.map((u, idx) => (
+                <div key={`${u}-${idx}`} className="relative group">
+                  <img
+                    src={resolveMediaUrl(u) || ""}
+                    alt={`Ảnh ${idx + 1}`}
+                    className="h-20 w-28 rounded-lg object-cover border border-gray-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeImage(idx)}
+                    aria-label="Xóa ảnh"
+                    className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-gray-900 text-white text-[10px] font-bold flex items-center justify-center hover:bg-ptit-red"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </form>
 
@@ -253,29 +289,35 @@ export default function AdminPostsPage() {
         ) : (
           <div className="divide-y divide-gray-200">
             {posts.map((p) => {
-              const imgUrl = resolveMediaUrl(p.anh_bia_url);
+              const imgs = p.anh_urls && p.anh_urls.length > 0 ? p.anh_urls : p.anh_bia_url ? [p.anh_bia_url] : [];
               return (
                 <div key={p.ma_bai_dang} className="py-4 flex flex-col sm:flex-row items-start justify-between gap-4">
-                  <div className="flex items-start gap-4 min-w-0 flex-1">
-                    {imgUrl && (
-                      <img
-                        src={imgUrl}
-                        alt={p.tieu_de}
-                        className="w-28 h-20 rounded-xl object-cover border shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] font-extrabold bg-ptit-pink text-ptit-redDark px-2.5 py-0.5 rounded-full">
-                          {p.ten_don_vi}
-                        </span>
-                        <span className="text-xs text-gray-500">
-                          {new Date(p.thoi_diem_dang).toLocaleString("vi-VN")}
-                        </span>
-                      </div>
-                      <h3 className="font-extrabold text-gray-900 text-sm sm:text-base">{p.tieu_de}</h3>
-                      <p className="text-xs sm:text-sm text-gray-700 whitespace-pre-line line-clamp-3">{p.noi_dung}</p>
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-extrabold bg-ptit-pink text-ptit-redDark px-2.5 py-0.5 rounded-full">
+                        {p.ten_don_vi}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        {new Date(p.thoi_diem_dang).toLocaleString("vi-VN")}
+                      </span>
+                      {imgs.length > 0 && (
+                        <span className="text-[11px] text-gray-500 font-semibold">• {imgs.length} ảnh</span>
+                      )}
                     </div>
+                    <h3 className="font-extrabold text-gray-900 text-sm sm:text-base">{p.tieu_de}</h3>
+                    <p className="text-xs sm:text-sm text-gray-700 whitespace-pre-line line-clamp-3">{p.noi_dung}</p>
+                    {imgs.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {imgs.map((u, i) => (
+                          <img
+                            key={`${u}-${i}`}
+                            src={resolveMediaUrl(u) || ""}
+                            alt={`${p.tieu_de} ${i + 1}`}
+                            className="w-24 h-16 rounded-lg object-cover border"
+                          />
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
