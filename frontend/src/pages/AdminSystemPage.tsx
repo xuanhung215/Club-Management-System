@@ -85,6 +85,9 @@ export default function AdminSystemPage() {
   // Accounts
   const [accounts, setAccounts] = useState<AccountRow[]>([]);
   const [accSearch, setAccSearch] = useState("");
+  const [editAcc, setEditAcc] = useState<AccountRow | null>(null);
+  const [editAccEmail, setEditAccEmail] = useState("");
+  const [editAccPw, setEditAccPw] = useState("");
   const [newAcc, setNewAcc] = useState({
     ten_dang_nhap: "",
     password: "",
@@ -241,6 +244,32 @@ export default function AdminSystemPage() {
       loadAccounts(accSearch);
     } catch (e: unknown) {
       setErr(getErrorMessage(e, "Cập nhật Liên Chi đoàn thất bại."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitEditAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editAcc) return;
+    if (editAccPw && editAccPw.length < 6) {
+      setErr("Mật khẩu mới tối thiểu 6 ký tự.");
+      return;
+    }
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const payload: Record<string, string> = { email: editAccEmail.trim() };
+      if (editAccPw.trim()) payload.new_password = editAccPw.trim();
+      const res = await api.put<{ message: string }>(`/admin/accounts/${editAcc.ma_tai_khoan}`, payload);
+      setMsg(res.data.message);
+      setEditAcc(null);
+      setEditAccEmail("");
+      setEditAccPw("");
+      loadAccounts(accSearch);
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, "Cập nhật Email / Mật khẩu thất bại."));
     } finally {
       setBusy(false);
     }
@@ -572,6 +601,7 @@ export default function AdminSystemPage() {
                             {a.ho_ten} {a.mssv ? `(${a.mssv})` : ""}
                           </div>
                         )}
+                        {a.email && <div className="text-[11px] text-gray-500">{a.email}</div>}
                       </td>
                       <td className="py-3 px-4">
                         <select
@@ -618,15 +648,29 @@ export default function AdminSystemPage() {
                           {formatStatus(a.trang_thai)}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => toggleLockAccount(a)}
-                          className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3 py-1 rounded-lg"
-                        >
-                          {a.trang_thai === "HOAT_DONG" ? "Khóa" : "Mở khóa"}
-                        </button>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setEditAcc(a);
+                              setEditAccEmail(a.email || "");
+                              setEditAccPw("");
+                            }}
+                            className="border border-gray-500 text-gray-700 hover:border-ptit-red hover:text-ptit-red text-xs font-bold px-2.5 py-1 rounded-lg"
+                          >
+                            Email / MK
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => toggleLockAccount(a)}
+                            className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3 py-1 rounded-lg"
+                          >
+                            {a.trang_thai === "HOAT_DONG" ? "Khóa" : "Mở khóa"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -747,6 +791,60 @@ export default function AdminSystemPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Modal cập nhật Email / Đặt lại mật khẩu cho tài khoản */}
+      {editAcc && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h2 className="text-lg font-extrabold text-ptit-red uppercase">Sửa Email & Đặt lại mật khẩu</h2>
+            <p className="text-xs text-gray-600">
+              Tài khoản: <strong>{editAcc.ten_dang_nhap}</strong>
+              {editAcc.ho_ten ? ` — ${editAcc.ho_ten}` : ""}
+            </p>
+            <form onSubmit={submitEditAccount} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Email tài khoản (nhận OTP)</label>
+                <input
+                  type="email"
+                  value={editAccEmail}
+                  onChange={(e) => setEditAccEmail(e.target.value)}
+                  placeholder="VD: example@gmail.com"
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Đặt lại mật khẩu mới (bỏ trống nếu không đổi)
+                </label>
+                <input
+                  type="password"
+                  minLength={6}
+                  value={editAccPw}
+                  onChange={(e) => setEditAccPw(e.target.value)}
+                  placeholder="Nhập mật khẩu mới ≥6 ký tự..."
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditAcc(null)}
+                  className="px-4 py-2 rounded-full border border-gray-400 text-xs font-bold text-gray-700"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {busy ? "Đang lưu..." : "Lưu thay đổi"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

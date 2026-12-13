@@ -67,6 +67,8 @@ class AccountUpdateRequest(BaseModel):
     vai_tro: str | None = None
     ma_clb: int | None = None
     ma_chi_doan: int | None = None
+    email: str | None = None
+    new_password: str | None = None
 
 
 class ClubAdminCreate(BaseModel):
@@ -468,6 +470,20 @@ def update_account(
             if cd:
                 cd.ma_bi_thu = acc.ma_tai_khoan
                 changes.append(f"phụ trách {cd.ten}")
+
+    if payload.email is not None:
+        clean_email = payload.email.strip()
+        acc.email = clean_email or None
+        sv_em = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == acc.ma_tai_khoan).first()
+        if sv_em:
+            sv_em.email = clean_email or None
+        changes.append(f"email={clean_email or 'trống'}")
+
+    if payload.new_password is not None and payload.new_password != "":
+        if len(payload.new_password) < 6:
+            raise HTTPException(status_code=400, detail="Mật khẩu mới tối thiểu 6 ký tự")
+        acc.mat_khau_bam = hash_password(payload.new_password)
+        changes.append("đặt lại mật khẩu")
 
     db.add(
         AuditLog(

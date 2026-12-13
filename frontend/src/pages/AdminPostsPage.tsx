@@ -28,6 +28,7 @@ export default function AdminPostsPage() {
   const [err, setErr] = useState("");
 
   const [selectedUnitId, setSelectedUnitId] = useState("");
+  const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [tieuDe, setTieuDe] = useState("");
   const [noiDung, setNoiDung] = useState("");
   const [anhBiaUrl, setAnhBiaUrl] = useState("");
@@ -77,22 +78,43 @@ export default function AdminPostsPage() {
     setSaving(true);
     try {
       const unitObj = units.find((u) => String(u.id) === selectedUnitId);
-      const res = await api.post<{ message: string }>("/posts/my", {
+      const payload = {
         tieu_de: tieuDe.trim(),
         noi_dung: noiDung.trim(),
         anh_bia_url: anhBiaUrl || null,
         ma_chi_doan: unitObj?.loai === "CHI_DOAN" ? unitObj.id : null,
-      });
+      };
+      const res = editingPostId
+        ? await api.put<{ message: string }>(`/posts/my/${editingPostId}`, payload)
+        : await api.post<{ message: string }>("/posts/my", payload);
       setMsg(res.data.message);
+      setEditingPostId(null);
       setTieuDe("");
       setNoiDung("");
       setAnhBiaUrl("");
       loadData();
     } catch (error: unknown) {
-      setErr(getErrorMessage(error, "Đăng bài thất bại."));
+      setErr(getErrorMessage(error, editingPostId ? "Cập nhật bài viết thất bại." : "Đăng bài thất bại."));
     } finally {
       setSaving(false);
     }
+  };
+
+  const startEdit = (p: UnitPostItem) => {
+    setEditingPostId(p.ma_bai_dang);
+    setTieuDe(p.tieu_de);
+    setNoiDung(p.noi_dung);
+    setAnhBiaUrl(p.anh_bia_url || "");
+    setMsg("");
+    setErr("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const cancelEdit = () => {
+    setEditingPostId(null);
+    setTieuDe("");
+    setNoiDung("");
+    setAnhBiaUrl("");
   };
 
   const handleDelete = async (postId: number) => {
@@ -130,9 +152,22 @@ export default function AdminPostsPage() {
         </div>
       )}
 
-      {/* Form đăng bài mới */}
+      {/* Form đăng / sửa bài viết */}
       <form onSubmit={handleSubmit} className="bg-white border border-gray-300 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
-        <h2 className="text-base font-extrabold text-ptit-red uppercase">+ Tạo bài đăng mới</h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-extrabold text-ptit-red uppercase">
+            {editingPostId ? `✎ Chỉnh sửa bài đăng #${editingPostId}` : "+ Tạo bài đăng mới"}
+          </h2>
+          {editingPostId && (
+            <button
+              type="button"
+              onClick={cancelEdit}
+              className="text-xs font-bold text-gray-600 hover:text-ptit-red underline"
+            >
+              Hủy chỉnh sửa
+            </button>
+          )}
+        </div>
 
         {units.length > 1 && (
           <div>
@@ -203,7 +238,7 @@ export default function AdminPostsPage() {
             disabled={saving || uploading}
             className="bg-ptit-red hover:bg-ptit-redDark text-white font-bold text-sm px-7 py-2.5 rounded-full shadow-xs transition disabled:opacity-50"
           >
-            {saving ? "Đang đăng..." : "Đăng bài lên Trang chủ"}
+            {saving ? "Đang lưu..." : editingPostId ? "Lưu thay đổi bài viết" : "Đăng bài lên Trang chủ"}
           </button>
         </div>
       </form>
@@ -242,13 +277,22 @@ export default function AdminPostsPage() {
                       <p className="text-xs sm:text-sm text-gray-700 whitespace-pre-line line-clamp-3">{p.noi_dung}</p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(p.ma_bai_dang)}
-                    className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full shrink-0"
-                  >
-                    Xóa bài
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(p)}
+                      className="border border-gray-500 text-gray-800 hover:border-ptit-red hover:text-ptit-red text-xs font-bold px-3.5 py-1.5 rounded-full"
+                    >
+                      Sửa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(p.ma_bai_dang)}
+                      className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full"
+                    >
+                      Xóa bài
+                    </button>
+                  </div>
                 </div>
               );
             })}

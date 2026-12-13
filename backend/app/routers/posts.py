@@ -127,6 +127,43 @@ def create_my_unit_post(
     }
 
 
+@router.put("/my/{post_id}")
+def update_my_unit_post(
+    post_id: int,
+    payload: UnitPostCreate,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB", "BCH_LCD")),
+    db: Session = Depends(get_db),
+):
+    ctx = get_user_context(db, user)
+    role = ctx["vai_tro"]
+
+    post = db.query(BaiDangCLB).filter(BaiDangCLB.ma_bai_dang == post_id).first()
+    if not post:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bài viết")
+
+    if role == "BCN_CLB" and post.ma_clb != ctx.get("ma_clb"):
+        raise HTTPException(status_code=403, detail="Bạn chỉ được sửa bài viết của CLB mình")
+    if role == "BCH_LCD" and post.ma_chi_doan not in (ctx.get("ma_chi_doan_list") or []):
+        raise HTTPException(status_code=403, detail="Bạn chỉ được sửa bài viết của Liên Chi đoàn mình phụ trách")
+
+    post.tieu_de = payload.tieu_de.strip()
+    post.noi_dung = payload.noi_dung.strip()
+    if payload.anh_bia_url is not None:
+        post.anh_bia_url = payload.anh_bia_url.strip() or None
+
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="SUA_BAI_DON_VI",
+            doi_tuong="bai_dang_clb",
+            ma_doi_tuong=str(post_id),
+            chi_tiet=f"Cập nhật bài đăng '{post.tieu_de}'",
+        )
+    )
+    db.commit()
+    return {"message": "Đã cập nhật bài viết thành công."}
+
+
 @router.delete("/my/{post_id}")
 def delete_my_unit_post(
     post_id: int,

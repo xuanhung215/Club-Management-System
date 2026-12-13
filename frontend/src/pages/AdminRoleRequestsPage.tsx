@@ -155,7 +155,7 @@ export default function AdminRoleRequestsPage() {
             Xét duyệt Chức vụ & Bàn giao Nhiệm kỳ (BCH Đoàn)
           </h1>
           <p className="text-sm text-gray-600 mt-0.5">
-            Phê duyệt đề nghị xác nhận/bàn giao chức vụ Chủ nhiệm CLB & Bí thư Chi đoàn (Sơ đồ 2.4.1) hoặc chủ động bàn giao khi thay đổi nhiệm kỳ.
+            Phê duyệt đề nghị xác nhận/bàn giao chức vụ Chủ nhiệm CLB & Bí thư Liên Chi đoàn (Sơ đồ 2.4.1) hoặc chủ động bàn giao khi thay đổi nhiệm kỳ.
           </p>
         </div>
         {pendingCount > 0 && (
@@ -311,14 +311,14 @@ export default function AdminRoleRequestsPage() {
               }}
               className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
             >
-              <option value="CHI_DOAN">Chi đoàn / Liên Chi đoàn (Bí thư LCĐ)</option>
+              <option value="CHI_DOAN">Liên Chi đoàn (Bí thư LCĐ)</option>
               <option value="CLB">Câu lạc bộ / Đội / Nhóm (Chủ nhiệm CLB)</option>
             </select>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-gray-700 mb-1">
-              {hoType === "CLB" ? "Chọn Câu lạc bộ" : "Chọn Chi đoàn"}
+              {hoType === "CLB" ? "Chọn Câu lạc bộ" : "Chọn Liên Chi đoàn"}
             </label>
             <select
               required

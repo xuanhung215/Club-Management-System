@@ -249,10 +249,10 @@ def save_my_training_score(
         )
         .first()
     )
-    if drl and drl.trang_thai in ("DA_CHOT", "CHO_DOAN_DUYET"):
+    if drl and drl.trang_thai in ("DA_NOP", "LCD_DA_DUYET", "CHO_DOAN_DUYET", "DA_CHOT"):
         raise HTTPException(
             status_code=400,
-            detail="Bảng điểm rèn luyện kỳ này đã được chuyển lên Đoàn Học viện hoặc đã chốt, không thể chỉnh sửa",
+            detail="Phiếu điểm rèn luyện đã nộp hoặc đã được xét duyệt, không thể chỉnh sửa (chỉ sửa được khi ở bản nháp hoặc khi có yêu cầu bổ sung)",
         )
 
     if not drl:
@@ -511,6 +511,11 @@ def review_student_training_score(
     )
     if drl and drl.trang_thai == "DA_CHOT":
         raise HTTPException(status_code=400, detail="Bảng điểm sinh viên này đã được chốt và khóa")
+    if ctx["vai_tro"] == "BCH_LCD" and drl and drl.trang_thai in ("LCD_DA_DUYET", "CHO_DOAN_DUYET"):
+        raise HTTPException(
+            status_code=400,
+            detail="Phiếu điểm này đã được xác nhận cấp Liên Chi đoàn hoặc đã chuyển lên Đoàn Học viện, không thể sửa lại",
+        )
 
     if not drl:
         drl = DiemRenLuyen(

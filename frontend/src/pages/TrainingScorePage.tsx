@@ -189,8 +189,10 @@ export default function TrainingScorePage() {
   }
 
   const isLocked =
-    data.trang_thai === "DA_CHOT" ||
+    data.trang_thai === "DA_NOP" ||
+    data.trang_thai === "LCD_DA_DUYET" ||
     data.trang_thai === "CHO_DOAN_DUYET" ||
+    data.trang_thai === "DA_CHOT" ||
     data.ky_hien_tai.trang_thai !== "MO";
   const currentTc = data.tieu_chi.find((tc) => tc.thu_tu === activeStep) || data.tieu_chi[0];
   const currentTpl = DRL_TEMPLATE.find((t) => t.thu_tu === currentTc?.thu_tu);

@@ -10,7 +10,7 @@ import ptitBg from "../assets/ptitbg.jpeg";
 const roles: { key: Role; label: string }[] = [
   { key: "SINH_VIEN", label: "Sinh viên" },
   { key: "BCN_CLB", label: "Ban Chủ Nhiệm CLB" },
-  { key: "BCH_LCD", label: "Bí thư Chi đoàn" },
+  { key: "BCH_LCD", label: "BCH Liên Chi đoàn" },
   { key: "ADMIN_DOAN", label: "BCH Đoàn Học viện" },
 ];
 

@@ -24,6 +24,7 @@ export default function AdminTrainingScoresPage() {
   const [classes, setClasses] = useState<ClassScoreSummary[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
   const [students, setStudents] = useState<ManageStudentScoreRow[]>([]);
+  const [svSearch, setSvSearch] = useState("");
   const [selectedSvId, setSelectedSvId] = useState<number | null>(null);
   const [detail, setDetail] = useState<TrainingScoreData | null>(null);
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceItem | null>(null);
@@ -233,7 +234,9 @@ export default function AdminTrainingScoresPage() {
     }
   };
 
-  const isLocked = detail?.trang_thai === "DA_CHOT";
+  const isLocked = isDoan
+    ? detail?.trang_thai === "DA_CHOT"
+    : ["LCD_DA_DUYET", "CHO_DOAN_DUYET", "DA_CHOT"].includes(detail?.trang_thai || "");
   const evidences = detail?.minh_chung || [];
 
   const openLcdHandover = () => {
@@ -369,18 +372,32 @@ export default function AdminTrainingScoresPage() {
         </div>
       </div>
 
-      {/* Thanh chọn sinh viên trong lớp đang chọn */}
+      {/* Thanh chọn & tìm kiếm sinh viên thuộc LCĐ đang chọn */}
       <div className="bg-white border border-gray-300 rounded-2xl p-4 shadow-sm">
-        <div className="text-xs font-extrabold uppercase text-gray-600 mb-2.5">
-          2. Sinh viên trong lớp {activeClass?.ten || ""} ({students.length})
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div className="text-xs font-extrabold uppercase text-gray-600">
+            2. Sinh viên thuộc {activeClass?.ten || "Liên Chi đoàn"} ({students.length})
+          </div>
+          <input
+            value={svSearch}
+            onChange={(e) => setSvSearch(e.target.value)}
+            placeholder="Tìm nhanh theo MSSV hoặc họ tên..."
+            className="border border-gray-400 rounded-xl px-3 py-1.5 text-xs w-64 focus:outline-none focus:border-ptit-red"
+          />
         </div>
         {loadingList ? (
           <div className="text-sm text-gray-500">Đang tải danh sách sinh viên...</div>
         ) : students.length === 0 ? (
-          <div className="text-sm text-gray-500">Chưa có sinh viên nào trong lớp này.</div>
+          <div className="text-sm text-gray-500">Chưa có sinh viên nào trong Liên Chi đoàn này.</div>
         ) : (
           <div className="flex gap-2.5 overflow-x-auto pb-1">
-            {students.map((s) => {
+            {students
+              .filter((s) => {
+                const kw = svSearch.trim().toLowerCase();
+                if (!kw) return true;
+                return `${s.mssv} ${s.ho_ten}`.toLowerCase().includes(kw);
+              })
+              .map((s) => {
               const active = s.ma_sinh_vien === selectedSvId;
               return (
                 <button
@@ -488,6 +505,19 @@ export default function AdminTrainingScoresPage() {
                         </div>
                       </div>
 
+                      {tc.su_kien_cong_diem && tc.su_kien_cong_diem.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          {tc.su_kien_cong_diem.map((sk) => (
+                            <span
+                              key={sk.ma_hoat_dong}
+                              className="bg-green-50 border border-green-400 text-green-900 rounded-md px-2.5 py-0.5 font-semibold"
+                            >
+                              ✓ Sự kiện đã chốt: +{sk.diem}đ — {sk.ten}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
                       {Object.keys(tc.chi_tiet_muc || {}).length > 0 && (
                         <div className="flex flex-wrap gap-1.5 text-[11px]">
                           {(tpl?.items || []).map((item) => {
@@ -532,7 +562,15 @@ export default function AdminTrainingScoresPage() {
                 })}
               </div>
 
-              {!isLocked && (
+              {isLocked ? (
+                <div className="rounded-xl bg-green-50 border border-green-300 text-green-900 px-4 py-2.5 text-xs sm:text-sm font-bold">
+                  {detail.trang_thai === "DA_CHOT"
+                    ? "✓ Phiếu điểm đã được BCH Đoàn Học viện chốt chính thức và khóa."
+                    : detail.trang_thai === "CHO_DOAN_DUYET"
+                    ? "✓ Phiếu điểm đã được chuyển lên BCH Đoàn Học viện xét duyệt."
+                    : "✓ Phiếu điểm đã được xác nhận cấp Liên Chi đoàn — Chờ chuyển cả LCĐ lên Đoàn Học viện."}
+                </div>
+              ) : (
                 <div className="flex flex-wrap justify-end gap-2.5 pt-2 border-t">
                   <button
                     type="button"
@@ -560,7 +598,7 @@ export default function AdminTrainingScoresPage() {
                       onClick={() => runReviewAction("LCD_APPROVE")}
                       className="bg-green-600 hover:bg-green-700 text-white font-bold text-xs sm:text-sm px-5 py-2 rounded-full shadow-sm transition"
                     >
-                      ✓ Xác nhận cấp Chi đoàn
+                      ✓ Xác nhận cấp Liên Chi đoàn
                     </button>
                   ) : (
                     <button
@@ -615,7 +653,7 @@ export default function AdminTrainingScoresPage() {
                                   : "bg-[#FDE047] text-gray-900"
                               }`}
                             >
-                              {formatStatus(mc.trang_thai)}
+                              {mc.trang_thai === "DA_DUYET" ? "Đã duyệt" : formatStatus(mc.trang_thai)}
                             </span>
                           </div>
                           <div className="text-[11px] text-ptit-red font-semibold mt-0.5 truncate">
@@ -665,27 +703,41 @@ export default function AdminTrainingScoresPage() {
                         </div>
                       )}
 
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => reviewEvidence(selectedEvidence, "APPROVE")}
-                          className="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-full transition"
+                      {selectedEvidence.trang_thai === "CHO_DUYET" ? (
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => reviewEvidence(selectedEvidence, "APPROVE")}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-full transition"
+                          >
+                            ✓ Duyệt minh chứng
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => {
+                              setRejectModal(selectedEvidence);
+                              setRejectReason("");
+                            }}
+                            className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-4 py-2 rounded-full transition"
+                          >
+                            ✕ Từ chối
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          className={`text-xs font-bold px-3.5 py-2 rounded-xl text-center ${
+                            selectedEvidence.trang_thai === "DA_DUYET"
+                              ? "bg-green-50 border border-green-300 text-green-800"
+                              : "bg-ptit-pink/50 border border-ptit-salmon text-ptit-red"
+                          }`}
                         >
-                          ✓ Duyệt minh chứng
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => {
-                            setRejectModal(selectedEvidence);
-                            setRejectReason("");
-                          }}
-                          className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-4 py-2 rounded-full transition"
-                        >
-                          ✕ Từ chối
-                        </button>
-                      </div>
+                          {selectedEvidence.trang_thai === "DA_DUYET"
+                            ? "✓ Minh chứng này đã được phê duyệt"
+                            : "✕ Minh chứng này đã bị từ chối"}
+                        </div>
+                      )}
                     </div>
                   )}
                 </>

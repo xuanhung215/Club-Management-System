@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { api } from "../api";
 import { useAuth } from "../auth";
-import { ROLE_LABELS } from "../utils/labels";
+import { getErrorMessage, ROLE_LABELS } from "../utils/labels";
 import ptitLogo from "../assets/logo-ptit.png";
 import NotificationBell from "./NotificationBell";
 
@@ -65,6 +67,61 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const role = user?.vai_tro || "";
 
+  const [pwOpen, setPwOpen] = useState(false);
+  const [emailInput, setEmailInput] = useState(user?.email || "");
+  const [emailMsg, setEmailMsg] = useState("");
+  const [emailErr, setEmailErr] = useState("");
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [pwForm, setPwForm] = useState({ old_password: "", new_password: "", confirm_password: "" });
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState("");
+  const [pwErr, setPwErr] = useState("");
+
+  const submitUpdateEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmailMsg("");
+    setEmailErr("");
+    setEmailBusy(true);
+    try {
+      const res = await api.put<{ message: string; email: string }>("/auth/me/email", {
+        email: emailInput.trim(),
+      });
+      setEmailMsg(res.data.message);
+      setEmailInput(res.data.email);
+    } catch (error: unknown) {
+      setEmailErr(getErrorMessage(error, "Cập nhật email thất bại."));
+    } finally {
+      setEmailBusy(false);
+    }
+  };
+
+  const submitChangePw = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwMsg("");
+    setPwErr("");
+    if (pwForm.new_password.length < 6) {
+      setPwErr("Mật khẩu mới tối thiểu 6 ký tự.");
+      return;
+    }
+    if (pwForm.new_password !== pwForm.confirm_password) {
+      setPwErr("Mật khẩu xác nhận không khớp.");
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const res = await api.post<{ message: string }>("/auth/change-password", {
+        old_password: pwForm.old_password,
+        new_password: pwForm.new_password,
+      });
+      setPwMsg(res.data.message);
+      setPwForm({ old_password: "", new_password: "", confirm_password: "" });
+    } catch (error: unknown) {
+      setPwErr(getErrorMessage(error, "Đổi mật khẩu thất bại."));
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
   const visibleNav = ADMIN_NAV.filter((n) => n.roles.includes(role));
 
   return (
@@ -99,6 +156,21 @@ export default function AdminLayout() {
             <div className="text-sm font-bold">{user?.ho_ten || user?.ten_dang_nhap}</div>
             <div className="text-xs text-white/85">{ROLE_LABELS[role] || role}</div>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPwOpen(true);
+              setEmailInput(user?.email || "");
+              setEmailMsg("");
+              setEmailErr("");
+              setPwMsg("");
+              setPwErr("");
+              setPwForm({ old_password: "", new_password: "", confirm_password: "" });
+            }}
+            className="hidden sm:inline-block bg-white/15 hover:bg-white/25 border border-white/30 text-white text-xs font-bold px-3.5 py-2 rounded-full transition"
+          >
+            Email & MK
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -143,6 +215,96 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Modal cập nhật Email thật & đổi mật khẩu cho tài khoản Quản trị */}
+      {pwOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-ptit-red uppercase">Tài khoản: Email & Mật khẩu</h2>
+              <button type="button" onClick={() => setPwOpen(false)} className="text-gray-500 hover:text-ptit-red font-bold">
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-gray-600 -mt-2">
+              Tài khoản: <strong>{user?.ten_dang_nhap}</strong> ({ROLE_LABELS[role] || role})
+            </p>
+
+            {/* 1. Tự cập nhật Email thật nhận OTP */}
+            <form onSubmit={submitUpdateEmail} className="space-y-2.5 border-b pb-4">
+              <div className="text-xs font-extrabold uppercase text-gray-800">1. Cập nhật Email nhận OTP</div>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="Nhập email thật (VD: tenban@gmail.com)"
+                  className="flex-1 border border-gray-400 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                />
+                <button
+                  type="submit"
+                  disabled={emailBusy}
+                  className="px-4 py-2 rounded-xl bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold disabled:opacity-50 shrink-0"
+                >
+                  {emailBusy ? "Lưu..." : "Lưu Email"}
+                </button>
+              </div>
+              {emailErr && <div className="text-xs text-ptit-red font-semibold">{emailErr}</div>}
+              {emailMsg && <div className="text-xs text-green-700 font-semibold">✓ {emailMsg}</div>}
+            </form>
+
+            {/* 2. Đổi mật khẩu */}
+            <form onSubmit={submitChangePw} className="space-y-3">
+              <div className="text-xs font-extrabold uppercase text-gray-800">2. Đổi mật khẩu</div>
+              <input
+                type="password"
+                required
+                value={pwForm.old_password}
+                onChange={(e) => setPwForm({ ...pwForm, old_password: e.target.value })}
+                placeholder="Mật khẩu hiện tại *"
+                className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={pwForm.new_password}
+                onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                placeholder="Mật khẩu mới (≥6 ký tự) *"
+                className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={pwForm.confirm_password}
+                onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
+                placeholder="Xác nhận mật khẩu mới *"
+                className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm"
+              />
+              {pwErr && <div className="text-xs text-ptit-red font-semibold">{pwErr}</div>}
+              {pwMsg && <div className="text-xs text-green-700 font-semibold">✓ {pwMsg}</div>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setPwOpen(false)}
+                  className="px-4 py-2 rounded-full border border-gray-400 text-xs font-bold text-gray-700"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwBusy}
+                  className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {pwBusy ? "Đang lưu..." : "Cập nhật mật khẩu"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

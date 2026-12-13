@@ -42,6 +42,10 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class UpdateMyEmailRequest(BaseModel):
+    email: str
+
+
 class ForgotPasswordRequest(BaseModel):
     identifier: str
 

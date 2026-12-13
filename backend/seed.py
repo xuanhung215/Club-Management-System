@@ -51,36 +51,45 @@ def run():
         # 2) Tài khoản mẫu (password: 123456)
         pw = hash_password("123456")
         admin, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "admin_doan"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["ADMIN_DOAN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "doan@ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["ADMIN_DOAN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
         bch_lcd_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bch_lcd"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["BCH_LCD"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "bch.lcd.cntt@student.ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["BCH_LCD"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
         bch_lcd2_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bch_lcd_2"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["BCH_LCD"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "bch.lcd.kt@student.ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["BCH_LCD"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
         bcn_clb_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bcn_clb"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "n24dcpt099@student.ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
         bcn_ketnoi_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "bcn_ketnoi"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "n24dcpt098@student.ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["BCN_CLB"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
         sv_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "n24dcpt015"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["SINH_VIEN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "n24dcpt015@student.ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["SINH_VIEN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
         sv2_acc, _ = get_or_create(db, TaiKhoan, {"ten_dang_nhap": "n24dcpt001"}, {
-            "mat_khau_bam": pw, "ma_vai_tro": roles["SINH_VIEN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
+            "email": "n24dcpt001@student.ptithcm.edu.vn", "mat_khau_bam": pw, "ma_vai_tro": roles["SINH_VIEN"].ma_vai_tro, "trang_thai": "HOAT_DONG",
         })
 
-        # 3) Chi đoàn (tách 2 Bí thư để test phân quyền phạm vi)
-        cd1, _ = get_or_create(db, ChiDoan, {"ten": "D24CQPT01-N", "nam_hoc": "2024-2025"}, {
+        # 3) Liên Chi đoàn (8 LCĐ PTIT HCM)
+        cd1, _ = get_or_create(db, ChiDoan, {"ten": "LCĐ Công nghệ Đa phương tiện", "nam_hoc": "2026-2027"}, {
             "ma_bi_thu": bch_lcd_acc.ma_tai_khoan, "trang_thai": "HOAT_DONG",
         })
-        cd2, _ = get_or_create(db, ChiDoan, {"ten": "D24CQCE01-N", "nam_hoc": "2024-2025"}, {
+        cd2, _ = get_or_create(db, ChiDoan, {"ten": "LCĐ Công nghệ Thông tin", "nam_hoc": "2026-2027"}, {
             "ma_bi_thu": bch_lcd2_acc.ma_tai_khoan, "trang_thai": "HOAT_DONG",
         })
         if cd2.ma_bi_thu != bch_lcd2_acc.ma_tai_khoan:
             cd2.ma_bi_thu = bch_lcd2_acc.ma_tai_khoan
+        for lcd_name in [
+            "LCĐ An toàn Thông tin",
+            "LCĐ Marketing",
+            "LCĐ Kế toán",
+            "LCĐ Điện tử",
+            "LCĐ Viễn thông",
+            "LCĐ Quản trị kinh doanh",
+        ]:
+            get_or_create(db, ChiDoan, {"ten": lcd_name, "nam_hoc": "2026-2027"}, {"trang_thai": "HOAT_DONG"})
 
         # 4) Sinh viên mẫu (bao gồm hồ sơ cho BCN CLB để gắn ma_clb)
         sv, _ = get_or_create(db, SinhVien, {"mssv": "N24DCPT015"}, {
@@ -115,8 +124,6 @@ def run():
              "Sáng tạo không giới hạn", "TRUYEN_THONG"),
             ("CLB 37 Độ Sinh Viên", "Sứ mệnh: Điểm tựa tinh thần cho sinh viên.", "Tổ chức hoạt động thiện nguyện, hỗ trợ cộng đồng.",
              "Ấm áp yêu thương", "TINH_NGUYEN"),
-            ("LCĐ Công Nghệ Đa Phương Tiện", "Sứ mệnh: Phát triển kỹ năng công nghệ đa phương tiện.", "Tổ chức học thuật, dự án đa phương tiện.",
-             "Sáng tạo đa phương tiện", "HOC_THUAT"),
         ]
         clubs = []
         for ten, su_menh, nhiem_vu, slogan, loai in clubs_data:

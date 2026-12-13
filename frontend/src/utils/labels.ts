@@ -3,7 +3,7 @@ import axios from "axios";
 export const ROLE_LABELS: Record<string, string> = {
   SINH_VIEN: "Sinh viên",
   BCN_CLB: "Ban Chủ Nhiệm CLB",
-  BCH_LCD: "BCH LCĐ / Bí thư Chi đoàn",
+  BCH_LCD: "BCH Liên Chi đoàn",
   ADMIN_DOAN: "BCH Đoàn Học viện",
 };
 

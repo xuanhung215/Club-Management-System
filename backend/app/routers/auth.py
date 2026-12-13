@@ -16,6 +16,7 @@ from app.schemas.auth import (
     MessageResponse,
     ResetPasswordRequest,
     TokenResponse,
+    UpdateMyEmailRequest,
     UserMe,
 )
 from app.utils.mailer import send_otp_email
@@ -84,6 +85,33 @@ def change_password(payload: ChangePasswordRequest, user: TaiKhoan = Depends(get
     user.mat_khau_bam = hash_password(payload.new_password)
     db.commit()
     return MessageResponse(message="Đổi mật khẩu thành công")
+
+
+@router.put("/me/email")
+def update_my_email(
+    payload: UpdateMyEmailRequest,
+    user: TaiKhoan = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    clean = payload.email.strip()
+    if "@" not in clean or "." not in clean.split("@")[-1] or len(clean) < 5:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Địa chỉ email không hợp lệ")
+
+    user.email = clean
+    sv = db.query(SinhVien).filter(SinhVien.ma_tai_khoan == user.ma_tai_khoan).first()
+    if sv:
+        sv.email = clean
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="CAP_NHAT_EMAIL_CA_NHAN",
+            doi_tuong="tai_khoan",
+            ma_doi_tuong=str(user.ma_tai_khoan),
+            chi_tiet=f"Tài khoản {user.ten_dang_nhap} tự cập nhật email thành {clean}",
+        )
+    )
+    db.commit()
+    return {"message": f"Đã cập nhật email thành {clean}!", "email": clean}
 
 
 def _mask_email(email: str) -> str:
