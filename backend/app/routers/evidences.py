@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_user_context, require_roles
+from app.utils.storage import save_file, validate_file_magic_bytes
 from app.models.models import (
     AuditLog,
     HoatDong,
@@ -118,6 +119,11 @@ async def upload_evidence(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Kích thước tệp minh chứng không được vượt quá 5MB",
         )
+    if not validate_file_magic_bytes(content, ext):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nội dung tệp minh chứng không khớp với định dạng JPG, PNG hoặc PDF hợp lệ",
+        )
 
     ky_id = ma_ky_ren_luyen
     if ky_id is None:
@@ -131,16 +137,18 @@ async def upload_evidence(
         except ValueError:
             raise HTTPException(status_code=400, detail="Định dạng ngày cấp không hợp lệ (YYYY-MM-DD)")
 
-    UPLOAD_EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     safe_filename = f"sv{sv.ma_sinh_vien}_{uuid.uuid4().hex[:12]}{ext}"
-    (UPLOAD_EVIDENCE_DIR / safe_filename).write_bytes(content)
+    try:
+        file_url = save_file(content, "evidences", safe_filename)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
     mc = MinhChung(
         ma_sinh_vien=sv.ma_sinh_vien,
         ma_hoat_dong=ma_hoat_dong,
         ma_ky_ren_luyen=ky_id,
         ma_tieu_chi=ma_tieu_chi,
-        duong_dan_tap_tin=f"/uploads/evidences/{safe_filename}",
+        duong_dan_tap_tin=file_url,
         ten_tap_tin=orig_name[:255],
         mo_ta=mo_ta.strip() or None,
         ngay_cap=parsed_date,

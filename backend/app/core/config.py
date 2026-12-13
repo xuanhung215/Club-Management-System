@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     app_name: str = "QLCLB PTIT HCM"
+    environment: str = "development"  # development | production
     database_url: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/qlclb"
     jwt_secret: str = "change-this-secret-in-production"
     jwt_algorithm: str = "HS256"
@@ -16,8 +17,16 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     smtp_from_name: str = "Cổng Quản lý CLB - PTIT HCM"
     smtp_use_tls: bool = True
+    cloudinary_cloud_name: str = ""
+    cloudinary_api_key: str = ""
+    cloudinary_api_secret: str = ""
+    cloudinary_folder_prefix: str = "qlclb_ptit"
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() == "production"
 
     @property
     def cors_origins_list(self) -> list[str]:

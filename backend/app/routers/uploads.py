@@ -5,10 +5,10 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 
 from app.core.deps import get_current_user
 from app.models.models import TaiKhoan
+from app.utils.storage import save_file, validate_file_magic_bytes
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
 
-UPLOAD_ROOT = Path(__file__).resolve().parents[2] / "uploads"
 ALLOWED_FOLDERS = {"events", "clubs", "speakers", "posts", "review_requests", "general"}
 ALLOWED_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
 MAX_SIZE_BYTES = 5 * 1024 * 1024  # 5MB
@@ -37,10 +37,16 @@ async def upload_image(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Kích thước ảnh không được vượt quá 5MB",
         )
+    if not validate_file_magic_bytes(content, ext):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nội dung tệp không khớp với định dạng JPG, PNG, WEBP hoặc PDF hợp lệ",
+        )
 
-    target_dir = UPLOAD_ROOT / safe_folder
-    target_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{uuid.uuid4().hex}{ext}"
-    (target_dir / filename).write_bytes(content)
+    try:
+        file_url = save_file(content, safe_folder, filename)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
-    return {"url": f"/uploads/{safe_folder}/{filename}", "filename": filename}
+    return {"url": file_url, "filename": filename}

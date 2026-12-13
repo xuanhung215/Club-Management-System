@@ -70,8 +70,8 @@ export default function LoginPage() {
   const onResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setForgotErr("");
-    if (newPassword.length < 6) {
-      setForgotErr("Mật khẩu mới tối thiểu 6 ký tự.");
+    if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      setForgotErr("Mật khẩu mới tối thiểu 8 ký tự, gồm cả chữ cái và chữ số.");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -324,7 +324,7 @@ export default function LoginPage() {
                 required
                 minLength={6}
                 className="w-full border border-gray-500 rounded-xl px-4 py-2.5 text-[14px] focus:outline-none focus:border-ptit-red focus:ring-1 focus:ring-ptit-red"
-                placeholder="Mật khẩu mới (tối thiểu 6 ký tự)"
+                placeholder="Mật khẩu mới (≥8 ký tự, gồm chữ & số)"
               />
               <input
                 type="password"

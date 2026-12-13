@@ -104,8 +104,8 @@ export default function AdminLayout() {
     e.preventDefault();
     setPwMsg("");
     setPwErr("");
-    if (pwForm.new_password.length < 6) {
-      setPwErr("Mật khẩu mới tối thiểu 6 ký tự.");
+    if (pwForm.new_password.length < 8 || !/[A-Za-z]/.test(pwForm.new_password) || !/\d/.test(pwForm.new_password)) {
+      setPwErr("Mật khẩu mới tối thiểu 8 ký tự, gồm cả chữ cái và chữ số.");
       return;
     }
     if (pwForm.new_password !== pwForm.confirm_password) {
@@ -276,7 +276,7 @@ export default function AdminLayout() {
                 minLength={6}
                 value={pwForm.new_password}
                 onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
-                placeholder="Mật khẩu mới (≥6 ký tự) *"
+                placeholder="Mật khẩu mới (≥8 ký tự, gồm chữ & số) *"
                 className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm"
               />
               <input

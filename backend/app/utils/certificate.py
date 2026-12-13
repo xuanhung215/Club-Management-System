@@ -1,9 +1,8 @@
 from datetime import date
 from html import escape
-from pathlib import Path
 import uuid
 
-CERT_DIR = Path(__file__).resolve().parents[2] / "uploads" / "certificates"
+from app.utils.storage import save_file
 
 
 def generate_certificate_svg(
@@ -22,10 +21,8 @@ def generate_certificate_svg(
 
     Returns (relative_url, filename, verification_code).
     """
-    CERT_DIR.mkdir(parents=True, exist_ok=True)
     cert_code = f"PTIT-GCN-{event_id}-{student_id}-{uuid.uuid4().hex[:6].upper()}"
     filename = f"gcn_ev{event_id}_sv{student_id}.svg"
-    out_path = CERT_DIR / filename
 
     s_name = escape(student_name)
     s_mssv = escape(mssv)
@@ -121,5 +118,5 @@ def generate_certificate_svg(
   </text>
 </svg>"""
 
-    out_path.write_text(svg, encoding="utf-8")
-    return f"/uploads/certificates/{filename}", filename, cert_code
+    file_url = save_file(svg.encode("utf-8"), "certificates", filename)
+    return file_url, filename, cert_code

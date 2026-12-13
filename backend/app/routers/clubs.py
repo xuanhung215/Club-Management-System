@@ -215,10 +215,10 @@ def update_my_lcd(
     cd.logo_url = str(logo_url).strip() if logo_url and str(logo_url).strip() else None
     db.add(
         AuditLog(
-            ma_tai_khoan=user.ma_tai_khoan,
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
             hanh_dong="CAP_NHAT_LOGO_LCD",
-            doi_tuong="CHI_DOAN",
-            ma_doi_tuong=cd.ma_chi_doan,
+            doi_tuong="chi_doan",
+            ma_doi_tuong=str(cd.ma_chi_doan),
             chi_tiet=f"Cập nhật logo cho {cd.ten}",
         )
     )

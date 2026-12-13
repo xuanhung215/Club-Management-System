@@ -13,6 +13,25 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const statusCode = error?.response?.status;
+    const reqUrl = String(error?.config?.url || "");
+    const isAuthPublic =
+      reqUrl.includes("/auth/login") ||
+      reqUrl.includes("/auth/forgot-password") ||
+      reqUrl.includes("/auth/reset-password");
+    if (statusCode === 401 && !isAuthPublic && localStorage.getItem("token")) {
+      localStorage.removeItem("token");
+      if (window.location.pathname !== "/login") {
+        window.location.replace("/login");
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export function resolveMediaUrl(url?: string | null): string | null {
   if (!url) return null;
   if (/^https?:\/\//i.test(url) || url.startsWith("data:")) return url;

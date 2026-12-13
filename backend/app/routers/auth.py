@@ -1,12 +1,15 @@
 from datetime import datetime, timedelta
+import logging
+import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user, get_user_context
+from app.core.rate_limit import forgot_pw_limiter, get_client_ip, login_fail_limiter, otp_fail_limiter
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models.models import AuditLog, MaOTP, SinhVien, TaiKhoan
 from app.schemas.auth import (
@@ -21,7 +24,17 @@ from app.schemas.auth import (
 )
 from app.utils.mailer import send_otp_email
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _validate_strong_password(password: str) -> None:
+    if len(password) < 8 or not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Mật khẩu mới phải có tối thiểu 8 ký tự, gồm cả chữ cái và chữ số",
+        )
 
 
 def _find_user(db: Session, identifier: str) -> TaiKhoan | None:
@@ -46,9 +59,18 @@ def _find_user(db: Session, identifier: str) -> TaiKhoan | None:
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = get_client_ip(request)
+    ident_key = payload.identifier.strip().lower()
+    rate_key = f"{ip}:{ident_key}"
+    login_fail_limiter.check(
+        rate_key,
+        "Bạn đã nhập sai thông tin đăng nhập quá nhiều lần.",
+    )
+
     user = _find_user(db, payload.identifier)
     if not user or not verify_password(payload.password, user.mat_khau_bam):
+        login_fail_limiter.record(rate_key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Sai tài khoản hoặc mật khẩu")
     if user.trang_thai != "HOAT_DONG":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Tài khoản đã bị khóa")
@@ -67,6 +89,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
                 detail="Tài khoản này không thuộc vai trò bạn đã chọn. Vui lòng chọn đúng vai trò.",
             )
 
+    login_fail_limiter.reset(rate_key)
     token = create_access_token({"sub": str(user.ma_tai_khoan), "role": ctx["vai_tro"]})
     return TokenResponse(access_token=token, **ctx)
 
@@ -80,9 +103,22 @@ def me(user: TaiKhoan = Depends(get_current_user), db: Session = Depends(get_db)
 def change_password(payload: ChangePasswordRequest, user: TaiKhoan = Depends(get_current_user), db: Session = Depends(get_db)):
     if not verify_password(payload.old_password, user.mat_khau_bam):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mật khẩu cũ không đúng")
-    if len(payload.new_password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mật khẩu mới tối thiểu 6 ký tự")
+    _validate_strong_password(payload.new_password)
+    if payload.old_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Mật khẩu mới phải khác mật khẩu hiện tại",
+        )
     user.mat_khau_bam = hash_password(payload.new_password)
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="DOI_MAT_KHAU",
+            doi_tuong="tai_khoan",
+            ma_doi_tuong=str(user.ma_tai_khoan),
+            chi_tiet=f"Tài khoản {user.ten_dang_nhap} tự đổi mật khẩu",
+        )
+    )
     db.commit()
     return MessageResponse(message="Đổi mật khẩu thành công")
 
@@ -139,7 +175,19 @@ def _mask_email(email: str) -> str:
 
 
 @router.post("/forgot-password", response_model=MessageResponse)
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    ip = get_client_ip(request)
+    ident_key = payload.identifier.strip().lower()
+    forgot_pw_limiter.hit_or_raise(
+        f"ip:{ip}",
+        "Bạn đã yêu cầu gửi mã OTP quá nhiều lần.",
+    )
+    if ident_key:
+        forgot_pw_limiter.hit_or_raise(
+            f"id:{ident_key}",
+            "Tài khoản này đã yêu cầu gửi mã OTP quá nhiều lần.",
+        )
+
     user = _find_user(db, payload.identifier)
     if not user:
         raise HTTPException(
@@ -183,10 +231,11 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     display_name = sv.ho_ten if sv else user.ten_dang_nhap
     try:
         sent_smtp, _channel = send_otp_email(target_email, otp_code, display_name)
-    except Exception as exc:
+    except Exception:
+        logger.exception("Failed to send OTP email for account %s", user.ma_tai_khoan)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Gửi email OTP thất bại: {exc}",
+            detail="Không thể gửi email OTP lúc này. Vui lòng thử lại sau hoặc liên hệ BCH Đoàn Học viện.",
         )
 
     masked = _mask_email(target_email)
@@ -200,16 +249,24 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
 
 
 @router.post("/reset-password", response_model=MessageResponse)
-def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+def reset_password(payload: ResetPasswordRequest, request: Request, db: Session = Depends(get_db)):
+    ip = get_client_ip(request)
+    ident_key = payload.identifier.strip().lower()
+    otp_key = f"{ip}:{ident_key}"
+    otp_fail_limiter.check(
+        otp_key,
+        "Bạn đã nhập sai mã OTP quá nhiều lần.",
+    )
+
     user = _find_user(db, payload.identifier)
     if not user:
+        otp_fail_limiter.record(otp_key)
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy tài khoản")
 
     clean_otp = payload.otp.strip()
     if len(clean_otp) != 6 or not clean_otp.isdigit():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã OTP phải gồm đúng 6 chữ số")
-    if len(payload.new_password) < 6:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mật khẩu mới tối thiểu 6 ký tự")
+    _validate_strong_password(payload.new_password)
 
     record = (
         db.query(MaOTP)
@@ -222,12 +279,25 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
         .first()
     )
     if not record:
+        fails = otp_fail_limiter.record(otp_key)
+        if fails >= otp_fail_limiter.max_hits:
+            # Vô hiệu hóa mã OTP hiện tại để chống dò mã
+            db.query(MaOTP).filter(
+                MaOTP.ma_tai_khoan == user.ma_tai_khoan,
+                MaOTP.da_dung == False,  # noqa: E712
+            ).update({"da_dung": True})
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Nhập sai mã OTP quá 5 lần. Mã OTP hiện tại đã bị hủy, vui lòng yêu cầu mã mới.",
+            )
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã OTP không đúng hoặc đã được sử dụng")
     if record.het_han < datetime.now():
         record.da_dung = True
         db.commit()
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.")
 
+    otp_fail_limiter.reset(otp_key)
     record.da_dung = True
     user.mat_khau_bam = hash_password(payload.new_password)
     db.add(

@@ -254,8 +254,8 @@ export default function ProfilePage() {
     e.preventDefault();
     setPwMsg("");
     setPwErr("");
-    if (pwForm.new_password.length < 6) {
-      setPwErr("Mật khẩu mới tối thiểu 6 ký tự.");
+    if (pwForm.new_password.length < 8 || !/[A-Za-z]/.test(pwForm.new_password) || !/\d/.test(pwForm.new_password)) {
+      setPwErr("Mật khẩu mới tối thiểu 8 ký tự, gồm cả chữ cái và chữ số.");
       return;
     }
     if (pwForm.new_password !== pwForm.confirm_password) {
@@ -985,7 +985,7 @@ export default function ProfilePage() {
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-gray-800 mb-1">
-                          Mật khẩu mới (tối thiểu 6 ký tự)
+                          Mật khẩu mới (≥8 ký tự, gồm chữ cái & chữ số)
                         </label>
                         <input
                           type="password"

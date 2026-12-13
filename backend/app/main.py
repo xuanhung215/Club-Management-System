@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
@@ -10,7 +10,20 @@ from app.core.database import Base, engine
 from app.models import models  # noqa: F401
 from app.routers import admin, attendance, auth, clubs, events, evidences, exports, home, notifications, posts, role_requests, students, training_scores, unit_requests, uploads
 
-app = FastAPI(title=settings.app_name)
+if settings.is_production and (
+    settings.jwt_secret == "change-this-secret-in-production" or len(settings.jwt_secret.strip()) < 32
+):
+    raise RuntimeError(
+        "JWT_SECRET không an toàn trong môi trường production. "
+        "Vui lòng đặt biến môi trường JWT_SECRET ngẫu nhiên tối thiểu 32 ký tự."
+    )
+
+app = FastAPI(
+    title=settings.app_name,
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
+)
 
 UPLOAD_DIR = Path(__file__).resolve().parents[1] / "uploads"
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -20,9 +33,21 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=()"
+    if settings.is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return response
 
 
 @app.on_event("startup")
@@ -52,6 +77,7 @@ def on_startup():
         conn.execute(text("ALTER TABLE hoat_dong ADD COLUMN IF NOT EXISTS teptin_ke_hoach_url VARCHAR(500)"))
         conn.execute(text("ALTER TABLE cau_lac_bo ADD COLUMN IF NOT EXISTS ma_chu_nhiem BIGINT"))
         conn.execute(text("ALTER TABLE bai_dang_clb ADD COLUMN IF NOT EXISTS anh_dinh_kem TEXT"))
+        conn.execute(text("ALTER TABLE chi_doan ADD COLUMN IF NOT EXISTS logo_url VARCHAR(500)"))
 
 
 app.include_router(auth.router)
