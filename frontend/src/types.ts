@@ -104,6 +104,8 @@ export interface EventItem {
   tags?: string | null;
   dien_gia?: string | null;
   anh_dien_gia_url?: string | null;
+  kinh_phi_du_kien?: number | null;
+  teptin_ke_hoach_url?: string | null;
   trang_thai: string;
   ly_do_tu_choi?: string | null;
   da_dang_ky: boolean;

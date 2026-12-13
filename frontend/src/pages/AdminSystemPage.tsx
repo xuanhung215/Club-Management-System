@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { api, resolveMediaUrl } from "../api";
 import { formatStatus, getErrorMessage, ROLE_LABELS } from "../utils/labels";
 
 type Tab = "dashboard" | "terms" | "accounts" | "units" | "audit";
@@ -45,6 +45,21 @@ interface AccountRow {
 interface UnitsData {
   clubs: { ma_clb: number; ten: string; loai_hinh?: string | null; slogan?: string | null; trang_thai: string }[];
   chi_doans: { ma_chi_doan: number; ten: string; nam_hoc: string; ma_bi_thu?: number | null; ten_bi_thu?: string | null; trang_thai: string }[];
+}
+
+interface UnitRequestRow {
+  ma_yeu_cau: number;
+  loai_yeu_cau: string;
+  loai_don_vi: string;
+  ten_don_vi: string;
+  loai_hinh?: string | null;
+  mo_ta?: string | null;
+  ly_do: string;
+  duong_dan_ho_so?: string | null;
+  nguoi_gui: string;
+  trang_thai: string;
+  ly_do_tu_choi?: string | null;
+  thoi_diem_gui: string;
 }
 
 interface AuditRow {
@@ -98,8 +113,9 @@ export default function AdminSystemPage() {
     ma_chi_doan: "",
     ma_clb: "",
   });
-  // Units (chỉ hiển thị & tìm kiếm)
+  // Units (hiển thị, tìm kiếm & duyệt hồ sơ thành lập/giải thể)
   const [units, setUnits] = useState<UnitsData>({ clubs: [], chi_doans: [] });
+  const [unitRequests, setUnitRequests] = useState<UnitRequestRow[]>([]);
   const [clubSearch, setClubSearch] = useState("");
   const [lcdSearch, setLcdSearch] = useState("");
   // Audit logs
@@ -117,6 +133,7 @@ export default function AdminSystemPage() {
   }, []);
   const loadUnits = useCallback(() => {
     api.get<UnitsData>("/admin/units").then((r) => setUnits(r.data)).catch(() => {});
+    api.get<UnitRequestRow[]>("/unit-requests/manage").then((r) => setUnitRequests(r.data)).catch(() => {});
   }, []);
   const loadLogs = useCallback((kw = "") => {
     api.get<AuditRow[]>("/admin/audit-logs", { params: kw ? { q: kw } : {} }).then((r) => setLogs(r.data)).catch(() => {});
@@ -270,6 +287,54 @@ export default function AdminSystemPage() {
       loadAccounts(accSearch);
     } catch (error: unknown) {
       setErr(getErrorMessage(error, "Cập nhật Email / Mật khẩu thất bại."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reviewUnitRequest = async (req: UnitRequestRow, action: "APPROVE" | "REJECT") => {
+    let reason = "";
+    if (action === "REJECT") {
+      const inp = window.prompt(`Nhập lý do từ chối hồ sơ "${req.ten_don_vi}":`);
+      if (!inp || !inp.trim()) return;
+      reason = inp.trim();
+    } else if (!window.confirm(`Phê duyệt hồ sơ ${req.loai_yeu_cau} cho "${req.ten_don_vi}"?`)) {
+      return;
+    }
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await api.post<{ message: string }>(`/unit-requests/${req.ma_yeu_cau}/review`, {
+        action,
+        ly_do_tu_choi: reason || null,
+      });
+      setMsg(res.data.message);
+      loadUnits();
+    } catch (e: unknown) {
+      setErr(getErrorMessage(e, "Xử lý hồ sơ đơn vị thất bại."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const changeUnitStatus = async (loaiDonVi: "CLB" | "CHI_DOAN", maDonVi: number, tenDonVi: string, newStatus: string) => {
+    const reason = window.prompt(`Nhập lý do chuyển "${tenDonVi}" sang trạng thái ${formatStatus(newStatus)}:`);
+    if (!reason || reason.trim().length < 3) return;
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await api.put<{ message: string }>("/unit-requests/direct-status", {
+        loai_don_vi: loaiDonVi,
+        ma_don_vi: maDonVi,
+        trang_thai: newStatus,
+        ly_do: reason.trim(),
+      });
+      setMsg(res.data.message);
+      loadUnits();
+    } catch (e: unknown) {
+      setErr(getErrorMessage(e, "Cập nhật trạng thái đơn vị thất bại."));
     } finally {
       setBusy(false);
     }
@@ -681,9 +746,85 @@ export default function AdminSystemPage() {
         </div>
       )}
 
-      {/* TAB 4: DANH MỤC CLB & LIÊN CHI ĐOÀN (HIỂN THỊ & TÌM KIẾM) */}
+      {/* TAB 4: DANH MỤC CLB & LIÊN CHI ĐOÀN + DUYỆT THÀNH LẬP / GIẢI THỂ */}
       {tab === "units" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-6">
+          {/* Hồ sơ Thành lập / Tạm dừng / Giải thể chờ BCH Đoàn duyệt */}
+          <div className="bg-white border-2 border-ptit-salmon rounded-2xl p-5 shadow-sm space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-extrabold text-ptit-red uppercase">
+                Hồ sơ Thành lập / Tạm dừng / Giải thể đơn vị ({unitRequests.filter((u) => u.trang_thai === "CHO_DUYET").length} chờ duyệt)
+              </h2>
+            </div>
+            {unitRequests.length === 0 ? (
+              <div className="text-xs text-gray-500">Chưa có hồ sơ thành lập / tạm dừng / giải thể nào.</div>
+            ) : (
+              <div className="divide-y divide-gray-200">
+                {unitRequests.map((ur) => {
+                  const fileUrl = resolveMediaUrl(ur.duong_dan_ho_so);
+                  const typeLabel: Record<string, string> = {
+                    THANH_LAP_CLB: "Thành lập CLB mới",
+                    TAM_DUNG: "Tạm dừng hoạt động",
+                    MO_LAI: "Mở lại hoạt động",
+                    GIAI_THE: "Giải thể đơn vị",
+                  };
+                  return (
+                    <div key={ur.ma_yeu_cau} className="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="space-y-1 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="bg-ptit-pink text-ptit-redDark font-extrabold px-2.5 py-0.5 rounded-full">
+                            {typeLabel[ur.loai_yeu_cau] || ur.loai_yeu_cau}
+                          </span>
+                          <span className="font-extrabold text-sm text-gray-900">{ur.ten_don_vi}</span>
+                          <span className="text-gray-500">• Người gửi: <strong>{ur.nguoi_gui}</strong></span>
+                          <span
+                            className={`font-bold px-2.5 py-0.5 rounded-full ${
+                              ur.trang_thai === "DA_DUYET"
+                                ? "bg-[#A3F06D] text-gray-900"
+                                : ur.trang_thai === "TU_CHOI"
+                                ? "bg-red-100 text-red-700"
+                                : "bg-[#FDE047] text-gray-900"
+                            }`}
+                          >
+                            {ur.trang_thai === "DA_DUYET" ? "Đã duyệt" : formatStatus(ur.trang_thai)}
+                          </span>
+                        </div>
+                        <div className="text-gray-700">Lý do: {ur.ly_do}</div>
+                        {ur.ly_do_tu_choi && <div className="text-ptit-red font-semibold">Từ chối: {ur.ly_do_tu_choi}</div>}
+                        {fileUrl && (
+                          <a href={fileUrl} target="_blank" rel="noreferrer" className="text-ptit-red font-bold hover:underline inline-block">
+                            📄 Xem hồ sơ đính kèm ↗
+                          </a>
+                        )}
+                      </div>
+                      {ur.trang_thai === "CHO_DUYET" && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => reviewUnitRequest(ur, "APPROVE")}
+                            className="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-full"
+                          >
+                            ✓ Phê duyệt
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => reviewUnitRequest(ur, "REJECT")}
+                            className="border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full"
+                          >
+                            Từ chối
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Câu lạc bộ */}
           <div className="bg-white border border-gray-300 rounded-2xl p-5 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -707,9 +848,16 @@ export default function AdminSystemPage() {
                       <div className="font-bold text-gray-900">{c.ten}</div>
                       <div className="text-xs text-gray-500">{c.loai_hinh}</div>
                     </div>
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#A3F06D] text-gray-900">
-                      {formatStatus(c.trang_thai)}
-                    </span>
+                    <select
+                      value={c.trang_thai}
+                      disabled={busy}
+                      onChange={(e) => changeUnitStatus("CLB", c.ma_clb, c.ten, e.target.value)}
+                      className="text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-400 bg-white"
+                    >
+                      <option value="HOAT_DONG">Đang hoạt động</option>
+                      <option value="TAM_DUNG">Tạm dừng</option>
+                      <option value="GIAI_THE">Đã giải thể</option>
+                    </select>
                   </div>
                 ))
               )}
@@ -741,13 +889,21 @@ export default function AdminSystemPage() {
                         Năm học: {cd.nam_hoc} • Bí thư: <strong>{cd.ten_bi_thu || "Chưa phân công"}</strong>
                       </div>
                     </div>
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-[#A3F06D] text-gray-900">
-                      {formatStatus(cd.trang_thai)}
-                    </span>
+                    <select
+                      value={cd.trang_thai}
+                      disabled={busy}
+                      onChange={(e) => changeUnitStatus("CHI_DOAN", cd.ma_chi_doan, cd.ten, e.target.value)}
+                      className="text-xs font-bold px-2.5 py-1 rounded-lg border border-gray-400 bg-white"
+                    >
+                      <option value="HOAT_DONG">Đang hoạt động</option>
+                      <option value="TAM_DUNG">Tạm dừng</option>
+                      <option value="GIAI_THE">Đã giải thể</option>
+                    </select>
                   </div>
                 ))
               )}
             </div>
+          </div>
           </div>
         </div>
       )}

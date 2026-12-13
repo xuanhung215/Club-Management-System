@@ -46,6 +46,8 @@ interface FormState {
   tags: string;
   dien_gia: string;
   anh_dien_gia_url: string;
+  kinh_phi_du_kien: string;
+  teptin_ke_hoach_url: string;
   mo_dang_ky: boolean;
 }
 
@@ -64,6 +66,8 @@ const EMPTY_FORM: FormState = {
   tags: "",
   dien_gia: "",
   anh_dien_gia_url: "",
+  kinh_phi_du_kien: "",
+  teptin_ke_hoach_url: "",
   mo_dang_ky: true,
 };
 
@@ -88,6 +92,7 @@ export default function AdminEventsPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingSpeaker, setUploadingSpeaker] = useState(false);
+  const [uploadingPlan, setUploadingPlan] = useState(false);
 
   // Modal duyệt / yêu cầu sửa / từ chối / hủy sự kiện
   const [actionModal, setActionModal] = useState<{
@@ -136,7 +141,7 @@ export default function AdminEventsPage() {
 
   const openCreate = () => {
     const defaultKy = meta?.ky_ren_luyen.find((k) => k.trang_thai === "MO")?.ma_ky_ren_luyen;
-    const defaultTc = meta?.tieu_chi[0]?.ma_tieu_chi;
+    const defaultTc = meta?.tieu_chi.find((t) => t.ma_ky_ren_luyen === defaultKy)?.ma_tieu_chi;
     setEditingId(null);
     setForm({
       ...EMPTY_FORM,
@@ -164,6 +169,8 @@ export default function AdminEventsPage() {
       tags: ev.tags || "",
       dien_gia: ev.dien_gia || "",
       anh_dien_gia_url: ev.anh_dien_gia_url || "",
+      kinh_phi_du_kien: ev.kinh_phi_du_kien != null ? String(ev.kinh_phi_du_kien) : "",
+      teptin_ke_hoach_url: ev.teptin_ke_hoach_url || "",
       mo_dang_ky: ev.mo_dang_ky,
     });
     setFormErr("");
@@ -190,6 +197,8 @@ export default function AdminEventsPage() {
         tags: form.tags.trim() || null,
         dien_gia: form.dien_gia.trim() || null,
         anh_dien_gia_url: form.anh_dien_gia_url.trim() || null,
+        kinh_phi_du_kien: form.kinh_phi_du_kien ? Number(form.kinh_phi_du_kien) : null,
+        teptin_ke_hoach_url: form.teptin_ke_hoach_url.trim() || null,
         mo_dang_ky: form.mo_dang_ky,
       };
       if (editingId) {
@@ -425,6 +434,25 @@ export default function AdminEventsPage() {
                     <td className="py-3.5 px-4 max-w-xs">
                       <div className="font-extrabold text-gray-900">{ev.ten}</div>
                       <div className="text-xs font-semibold text-ptit-red mt-0.5">{ev.ten_don_vi}</div>
+                      {(ev.kinh_phi_du_kien != null || ev.teptin_ke_hoach_url) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                          {ev.kinh_phi_du_kien != null && (
+                            <span className="bg-blue-50 border border-blue-200 text-blue-800 font-bold px-2 py-0.5 rounded-md">
+                              Dự trù: {ev.kinh_phi_du_kien.toLocaleString("vi-VN")} đ
+                            </span>
+                          )}
+                          {ev.teptin_ke_hoach_url && (
+                            <a
+                              href={resolveMediaUrl(ev.teptin_ke_hoach_url) || "#"}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-ptit-red font-bold hover:underline"
+                            >
+                              📄 Xem tệp kế hoạch / Dự trù ↗
+                            </a>
+                          )}
+                        </div>
+                      )}
                       {ev.ly_do_tu_choi && (
                         <div className="mt-1.5 text-xs bg-ptit-pink/50 text-ptit-redDark rounded-lg px-2.5 py-1.5">
                           <strong>Ghi chú/Lý do:</strong> {ev.ly_do_tu_choi}
@@ -634,33 +662,96 @@ export default function AdminEventsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Kỳ rèn luyện</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Dự trù kinh phí (VNĐ)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={form.kinh_phi_du_kien}
+                    onChange={(e) => setForm({ ...form, kinh_phi_du_kien: e.target.value })}
+                    placeholder="VD: 2000000"
+                    className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Tệp kế hoạch & Dự trù ngân sách (PDF / Ảnh ≤ 5MB)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-2 rounded-xl transition">
+                      {uploadingPlan ? "Đang tải lên..." : "📄 Tải tệp kế hoạch (PDF/Ảnh)"}
+                      <input
+                        type="file"
+                        accept=".pdf,image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          setUploadingPlan(true);
+                          setFormErr("");
+                          try {
+                            const url = await uploadImage(f, "events");
+                            setForm((p) => ({ ...p, teptin_ke_hoach_url: url }));
+                          } catch (errObj: unknown) {
+                            setFormErr(getErrorMessage(errObj, "Tải tệp kế hoạch thất bại."));
+                          } finally {
+                            setUploadingPlan(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    {form.teptin_ke_hoach_url && (
+                      <a
+                        href={resolveMediaUrl(form.teptin_ke_hoach_url) || "#"}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-bold text-green-700 hover:underline"
+                      >
+                        ✓ Đã đính kèm (Xem) ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Kỳ rèn luyện (chỉ kỳ đang mở)</label>
                   <select
                     value={form.ma_ky_ren_luyen}
-                    onChange={(e) => setForm({ ...form, ma_ky_ren_luyen: e.target.value })}
+                    onChange={(e) => {
+                      const nextKy = e.target.value;
+                      const firstTc = meta?.tieu_chi.find((t) => String(t.ma_ky_ren_luyen) === nextKy)?.ma_tieu_chi;
+                      setForm({
+                        ...form,
+                        ma_ky_ren_luyen: nextKy,
+                        ma_tieu_chi: firstTc ? String(firstTc) : "",
+                      });
+                    }}
                     className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-ptit-red"
                   >
-                    <option value="">-- Chọn kỳ --</option>
-                    {meta?.ky_ren_luyen.map((k) => (
-                      <option key={k.ma_ky_ren_luyen} value={k.ma_ky_ren_luyen}>
-                        {k.ten}
-                      </option>
-                    ))}
+                    <option value="">-- Chọn kỳ đang mở --</option>
+                    {meta?.ky_ren_luyen
+                      .filter((k) => k.trang_thai === "MO" || String(k.ma_ky_ren_luyen) === form.ma_ky_ren_luyen)
+                      .map((k) => (
+                        <option key={k.ma_ky_ren_luyen} value={k.ma_ky_ren_luyen}>
+                          {k.ten} {k.trang_thai === "MO" ? "(Đang mở)" : "(Đã đóng)"}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Tiêu chí ĐRL</label>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tiêu chí ĐRL (theo kỳ đã chọn)</label>
                   <select
                     value={form.ma_tieu_chi}
                     onChange={(e) => setForm({ ...form, ma_tieu_chi: e.target.value })}
                     className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-ptit-red"
                   >
                     <option value="">-- Chọn tiêu chí --</option>
-                    {meta?.tieu_chi.map((t) => (
-                      <option key={t.ma_tieu_chi} value={t.ma_tieu_chi}>
-                        {t.ten}
-                      </option>
-                    ))}
+                    {meta?.tieu_chi
+                      .filter((t) => !form.ma_ky_ren_luyen || String(t.ma_ky_ren_luyen) === form.ma_ky_ren_luyen)
+                      .map((t) => (
+                        <option key={t.ma_tieu_chi} value={t.ma_tieu_chi}>
+                          {t.ten}
+                        </option>
+                      ))}
                   </select>
                 </div>
               </div>

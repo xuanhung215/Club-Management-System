@@ -418,6 +418,16 @@ def finalize_event_attendance(
         ma_ky = open_ky.ma_ky_ren_luyen if open_ky else None
 
     ma_tc = ev.ma_tieu_chi
+    if ma_ky and ma_tc:
+        tc_cur = db.query(TieuChiRenLuyen).filter(TieuChiRenLuyen.ma_tieu_chi == ma_tc).first()
+        if tc_cur and tc_cur.ma_ky_ren_luyen != ma_ky:
+            tc_match = (
+                db.query(TieuChiRenLuyen)
+                .filter(TieuChiRenLuyen.ma_ky_ren_luyen == ma_ky, TieuChiRenLuyen.thu_tu == tc_cur.thu_tu)
+                .first()
+            )
+            if tc_match:
+                ma_tc = tc_match.ma_tieu_chi
     if not ma_tc and ma_ky:
         tc = (
             db.query(TieuChiRenLuyen)

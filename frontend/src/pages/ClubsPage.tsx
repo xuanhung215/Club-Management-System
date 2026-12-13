@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, resolveMediaUrl } from "../api";
+import { api, resolveMediaUrl, uploadImage } from "../api";
 import type { Club } from "../types";
-import { CLUB_CATEGORY_LABELS, formatClubCategory } from "../utils/labels";
+import { CLUB_CATEGORY_LABELS, formatClubCategory, getErrorMessage } from "../utils/labels";
 
 const CATEGORY_OPTIONS = [
   { key: "", label: "Tất cả" },
@@ -27,6 +27,44 @@ export default function ClubsPage() {
   const [category, setCategory] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // Modal đề xuất thành lập CLB mới (gửi BCH Đoàn Học viện duyệt)
+  const [proposeOpen, setProposeOpen] = useState(false);
+  const [proposeForm, setProposeForm] = useState({
+    ten: "",
+    loai_hinh: "HOC_THUAT",
+    mo_ta: "",
+    ly_do: "",
+    duong_dan_ho_so: "",
+  });
+  const [uploadingProposal, setUploadingProposal] = useState(false);
+  const [proposeBusy, setProposeBusy] = useState(false);
+  const [proposeMsg, setProposeMsg] = useState("");
+  const [proposeErr, setProposeErr] = useState("");
+
+  const submitProposal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProposeMsg("");
+    setProposeErr("");
+    setProposeBusy(true);
+    try {
+      const res = await api.post<{ message: string }>("/unit-requests", {
+        loai_yeu_cau: "THANH_LAP_CLB",
+        loai_don_vi: "CLB",
+        ten_don_vi_de_xuat: proposeForm.ten.trim(),
+        loai_hinh: proposeForm.loai_hinh,
+        mo_ta: proposeForm.mo_ta.trim() || null,
+        ly_do: proposeForm.ly_do.trim(),
+        duong_dan_ho_so: proposeForm.duong_dan_ho_so || null,
+      });
+      setProposeMsg(res.data.message);
+      setProposeForm({ ten: "", loai_hinh: "HOC_THUAT", mo_ta: "", ly_do: "", duong_dan_ho_so: "" });
+    } catch (error: unknown) {
+      setProposeErr(getErrorMessage(error, "Gửi đề xuất thành lập CLB thất bại."));
+    } finally {
+      setProposeBusy(false);
+    }
+  };
 
   const load = useCallback((keyword: string, loaiHinh: string) => {
     setLoading(true);
@@ -130,6 +168,18 @@ export default function ClubsPage() {
             </button>
           )}
         </form>
+
+        <button
+          type="button"
+          onClick={() => {
+            setProposeOpen(true);
+            setProposeMsg("");
+            setProposeErr("");
+          }}
+          className="bg-ptit-red hover:bg-ptit-redDark text-white text-xs sm:text-sm font-bold px-4 rounded-md whitespace-nowrap transition shadow-xs"
+        >
+          + Đề xuất thành lập CLB
+        </button>
       </div>
 
       {/* Khung hồng phấn #FAD7D7 chứa lưới 4 cột logo tròn trắng lớn */}
@@ -170,6 +220,125 @@ export default function ClubsPage() {
           </div>
         )}
       </div>
+
+      {/* Modal Đề xuất thành lập CLB mới gửi BCH Đoàn Học viện */}
+      {proposeOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-ptit-red uppercase">Đề xuất thành lập CLB mới</h2>
+              <button type="button" onClick={() => setProposeOpen(false)} className="text-gray-500 hover:text-ptit-red font-bold">
+                ✕
+              </button>
+            </div>
+            <p className="text-xs text-gray-600">
+              Hồ sơ đề xuất sẽ được gửi lên <strong>BCH Đoàn Học viện</strong> xét duyệt. Nếu được phê duyệt, CLB sẽ được khởi tạo và bạn sẽ trở thành Chủ nhiệm sáng lập.
+            </p>
+            <form onSubmit={submitProposal} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Tên CLB đề xuất *</label>
+                  <input
+                    required
+                    minLength={3}
+                    value={proposeForm.ten}
+                    onChange={(e) => setProposeForm({ ...proposeForm, ten: e.target.value })}
+                    placeholder="VD: CLB Trí tuệ Nhân tạo PTIT"
+                    className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">Lĩnh vực hoạt động</label>
+                  <select
+                    value={proposeForm.loai_hinh}
+                    onChange={(e) => setProposeForm({ ...proposeForm, loai_hinh: e.target.value })}
+                    className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
+                  >
+                    {Object.entries(CLUB_CATEGORY_LABELS).map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Mô tả tôn chỉ, mục đích</label>
+                <textarea
+                  rows={2}
+                  value={proposeForm.mo_ta}
+                  onChange={(e) => setProposeForm({ ...proposeForm, mo_ta: e.target.value })}
+                  placeholder="Giới thiệu ngắn về định hướng hoạt động của CLB..."
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Lý do & Kế hoạch thành lập *</label>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={5}
+                  value={proposeForm.ly_do}
+                  onChange={(e) => setProposeForm({ ...proposeForm, ly_do: e.target.value })}
+                  placeholder="Nêu rõ sự cần thiết, số lượng thành viên sáng lập dự kiến..."
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full">
+                  {uploadingProposal ? "Đang tải..." : "📄 Đính kèm Đề án thành lập (PDF/Ảnh)"}
+                  <input
+                    type="file"
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setUploadingProposal(true);
+                      try {
+                        const url = await uploadImage(f, "clubs");
+                        setProposeForm((p) => ({ ...p, duong_dan_ho_so: url }));
+                      } catch (errObj: unknown) {
+                        setProposeErr(getErrorMessage(errObj, "Tải hồ sơ thất bại."));
+                      } finally {
+                        setUploadingProposal(false);
+                      }
+                    }}
+                  />
+                </label>
+                {proposeForm.duong_dan_ho_so && (
+                  <a
+                    href={resolveMediaUrl(proposeForm.duong_dan_ho_so) || "#"}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-bold text-green-700 hover:underline"
+                  >
+                    ✓ Đã đính kèm ↗
+                  </a>
+                )}
+              </div>
+              {proposeErr && <div className="text-xs text-ptit-red font-semibold">{proposeErr}</div>}
+              {proposeMsg && <div className="text-xs text-green-700 font-semibold">✓ {proposeMsg}</div>}
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setProposeOpen(false)}
+                  className="px-4 py-2 rounded-full border border-gray-400 text-xs font-bold text-gray-700"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={proposeBusy || uploadingProposal}
+                  className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {proposeBusy ? "Đang gửi..." : "Gửi hồ sơ lên BCH Đoàn"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

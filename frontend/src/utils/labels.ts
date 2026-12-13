@@ -19,6 +19,7 @@ export const STATUS_LABELS: Record<string, string> = {
   HOAT_DONG: "Đang hoạt động",
   DANG_HOAT_DONG: "Đang hoạt động",
   TAM_DUNG: "Tạm dừng",
+  GIAI_THE: "Đã giải thể",
   ROI_CLB: "Rời CLB",
   TOT_NGHIEP: "Tốt nghiệp",
   KHOA: "Đã khóa",

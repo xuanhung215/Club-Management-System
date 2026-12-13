@@ -21,6 +21,8 @@ class EventCreate(BaseModel):
     tags: str | None = None
     dien_gia: str | None = None
     anh_dien_gia_url: str | None = None
+    kinh_phi_du_kien: Decimal | None = Field(default=None, ge=0)
+    teptin_ke_hoach_url: str | None = None
     mo_dang_ky: bool = True
     ma_clb: int | None = None
     ma_chi_doan: int | None = None
@@ -43,6 +45,8 @@ class EventUpdate(BaseModel):
     tags: str | None = None
     dien_gia: str | None = None
     anh_dien_gia_url: str | None = None
+    kinh_phi_du_kien: Decimal | None = Field(default=None, ge=0)
+    teptin_ke_hoach_url: str | None = None
     mo_dang_ky: bool | None = None
 
 
@@ -103,6 +107,8 @@ class EventOut(BaseModel):
     tags: str | None = None
     dien_gia: str | None = None
     anh_dien_gia_url: str | None = None
+    kinh_phi_du_kien: float | None = None
+    teptin_ke_hoach_url: str | None = None
     trang_thai: str
     ly_do_tu_choi: str | None = None
     da_dang_ky: bool = False

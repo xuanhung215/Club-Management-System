@@ -209,6 +209,8 @@ def _serialize_event(
         tags=ev.tags,
         dien_gia=ev.dien_gia,
         anh_dien_gia_url=ev.anh_dien_gia_url,
+        kinh_phi_du_kien=float(ev.kinh_phi_du_kien) if ev.kinh_phi_du_kien is not None else None,
+        teptin_ke_hoach_url=ev.teptin_ke_hoach_url,
         trang_thai=eff_status,
         ly_do_tu_choi=ev.ly_do_tu_choi,
         da_dang_ky=is_registered,
@@ -442,6 +444,35 @@ def create_event(
             )
         initial_status = "DA_DUYET"
 
+    # Đảm bảo Kỳ rèn luyện đang mở và Tiêu chí ĐRL khớp đúng Kỳ rèn luyện đó
+    resolved_ky = payload.ma_ky_ren_luyen
+    if resolved_ky is None:
+        open_ky = (
+            db.query(KyRenLuyen)
+            .filter(KyRenLuyen.trang_thai == "MO")
+            .order_by(KyRenLuyen.ma_ky_ren_luyen.desc())
+            .first()
+        )
+        resolved_ky = open_ky.ma_ky_ren_luyen if open_ky else None
+    else:
+        ky_obj = db.query(KyRenLuyen).filter(KyRenLuyen.ma_ky_ren_luyen == resolved_ky).first()
+        if not ky_obj or ky_obj.trang_thai != "MO":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Chỉ được gắn sự kiện vào Kỳ rèn luyện đang mở",
+            )
+
+    resolved_tc = payload.ma_tieu_chi
+    if resolved_ky and resolved_tc:
+        tc_obj = db.query(TieuChiRenLuyen).filter(TieuChiRenLuyen.ma_tieu_chi == resolved_tc).first()
+        if tc_obj and tc_obj.ma_ky_ren_luyen != resolved_ky:
+            matched_tc = (
+                db.query(TieuChiRenLuyen)
+                .filter(TieuChiRenLuyen.ma_ky_ren_luyen == resolved_ky, TieuChiRenLuyen.thu_tu == tc_obj.thu_tu)
+                .first()
+            )
+            resolved_tc = matched_tc.ma_tieu_chi if matched_tc else resolved_tc
+
     ev = HoatDong(
         ma_clb=ma_clb,
         ma_chi_doan=ma_chi_doan,
@@ -455,13 +486,15 @@ def create_event(
         han_dang_ky=deadline,
         so_luong_toi_da=payload.so_luong_toi_da,
         diem_ren_luyen_quy_doi=payload.diem_ren_luyen_quy_doi,
-        ma_ky_ren_luyen=payload.ma_ky_ren_luyen,
-        ma_tieu_chi=payload.ma_tieu_chi,
+        ma_ky_ren_luyen=resolved_ky,
+        ma_tieu_chi=resolved_tc,
         anh_bia_url=payload.anh_bia_url.strip() if payload.anh_bia_url else None,
         frame_minh_chung_url=payload.frame_minh_chung_url.strip() if payload.frame_minh_chung_url else None,
         tags=payload.tags.strip() if payload.tags else None,
         dien_gia=payload.dien_gia.strip() if payload.dien_gia else None,
         anh_dien_gia_url=payload.anh_dien_gia_url.strip() if payload.anh_dien_gia_url else None,
+        kinh_phi_du_kien=payload.kinh_phi_du_kien,
+        teptin_ke_hoach_url=payload.teptin_ke_hoach_url.strip() if payload.teptin_ke_hoach_url else None,
         trang_thai=initial_status,
     )
     db.add(ev)
@@ -510,6 +543,10 @@ def update_event(
         ev.ten = payload.ten.strip()
     if payload.mo_ta is not None:
         ev.mo_ta = payload.mo_ta.strip() or None
+    if payload.kinh_phi_du_kien is not None:
+        ev.kinh_phi_du_kien = payload.kinh_phi_du_kien
+    if payload.teptin_ke_hoach_url is not None:
+        ev.teptin_ke_hoach_url = payload.teptin_ke_hoach_url.strip() or None
     ev.thoi_gian_bat_dau = new_start
     ev.thoi_gian_ket_thuc = new_end
     ev.han_dang_ky = new_deadline

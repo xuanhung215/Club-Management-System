@@ -32,6 +32,42 @@ export default function AdminClubInfoPage() {
   const [banMsg, setBanMsg] = useState("");
   const [banErr, setBanErr] = useState("");
 
+  // Modal đề nghị Tạm dừng / Giải thể CLB gửi BCH Đoàn Học viện
+  const [statusModalOpen, setStatusModalOpen] = useState(false);
+  const [statusAction, setStatusAction] = useState<"TAM_DUNG" | "MO_LAI" | "GIAI_THE">("TAM_DUNG");
+  const [statusReason, setStatusReason] = useState("");
+  const [statusFileUrl, setStatusFileUrl] = useState("");
+  const [uploadingStatusFile, setUploadingStatusFile] = useState(false);
+  const [statusBusy, setStatusBusy] = useState(false);
+
+  const submitUnitStatusRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (statusReason.trim().length < 5) {
+      setErr("Vui lòng nhập lý do chi tiết (≥5 ký tự).");
+      return;
+    }
+    setStatusBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await api.post<{ message: string }>("/unit-requests", {
+        loai_yeu_cau: statusAction,
+        loai_don_vi: "CLB",
+        ma_don_vi: club?.ma_clb,
+        ly_do: statusReason.trim(),
+        duong_dan_ho_so: statusFileUrl || null,
+      });
+      setMsg(res.data.message);
+      setStatusModalOpen(false);
+      setStatusReason("");
+      setStatusFileUrl("");
+    } catch (error: unknown) {
+      setErr(getErrorMessage(error, "Gửi hồ sơ đề nghị thất bại."));
+    } finally {
+      setStatusBusy(false);
+    }
+  };
+
   const load = useCallback(() => {
     setLoading(true);
     api
@@ -167,11 +203,20 @@ export default function AdminClubInfoPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-ptit-red uppercase">Thông tin & Cơ cấu Câu lạc bộ</h1>
-        <p className="text-sm text-gray-600 mt-0.5">
-          Cập nhật logo, sứ mệnh, nhiệm vụ, slogan và các ban chuyên môn hiển thị trực tiếp tại mục <strong>Thông tin</strong> trên cổng Sinh viên.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-ptit-red uppercase">Thông tin & Cơ cấu Câu lạc bộ</h1>
+          <p className="text-sm text-gray-600 mt-0.5">
+            Cập nhật logo, sứ mệnh, nhiệm vụ, slogan và các ban chuyên môn hiển thị trực tiếp tại mục <strong>Thông tin</strong> trên cổng Sinh viên.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setStatusModalOpen(true)}
+          className="border-2 border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs sm:text-sm font-bold px-4 py-2 rounded-full transition"
+        >
+          Đề nghị Tạm dừng / Giải thể CLB
+        </button>
       </div>
 
       {/* Form 1: Thông tin chung & Logo CLB */}
@@ -431,6 +476,88 @@ export default function AdminClubInfoPage() {
           </button>
         </form>
       </div>
+
+      {/* Modal gửi đề nghị Tạm dừng / Giải thể CLB lên BCH Đoàn Học viện */}
+      {statusModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <h2 className="text-lg font-extrabold text-ptit-red uppercase">Đề nghị Tạm dừng / Giải thể CLB</h2>
+            <p className="text-xs text-gray-600">
+              Hồ sơ sẽ được gửi lên <strong>BCH Đoàn Học viện</strong> xét duyệt. Toàn bộ lịch sử sự kiện và điểm rèn luyện của sinh viên luôn được lưu giữ an toàn.
+            </p>
+            <form onSubmit={submitUnitStatusRequest} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Loại đề nghị</label>
+                <select
+                  value={statusAction}
+                  onChange={(e) => setStatusAction(e.target.value as "TAM_DUNG" | "MO_LAI" | "GIAI_THE")}
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm bg-white"
+                >
+                  <option value="TAM_DUNG">Tạm dừng hoạt động CLB</option>
+                  <option value="MO_LAI">Mở hoạt động lại CLB</option>
+                  <option value="GIAI_THE">Giải thể CLB (lưu lịch sử)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Lý do chi tiết *</label>
+                <textarea
+                  rows={3}
+                  required
+                  minLength={5}
+                  value={statusReason}
+                  onChange={(e) => setStatusReason(e.target.value)}
+                  placeholder="Nêu rõ lý do đề nghị tạm dừng / giải thể..."
+                  className="w-full border border-gray-400 rounded-xl px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="cursor-pointer border border-ptit-red text-ptit-red hover:bg-ptit-pink/40 text-xs font-bold px-3.5 py-1.5 rounded-full">
+                  {uploadingStatusFile ? "Đang tải..." : "📄 Đính kèm Biên bản (PDF/Ảnh)"}
+                  <input
+                    type="file"
+                    accept=".pdf,image/png,image/jpeg,image/webp"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      setUploadingStatusFile(true);
+                      try {
+                        const url = await uploadImage(f, "clubs");
+                        setStatusFileUrl(url);
+                      } catch (errObj: unknown) {
+                        setErr(getErrorMessage(errObj, "Tải biên bản thất bại."));
+                      } finally {
+                        setUploadingStatusFile(false);
+                      }
+                    }}
+                  />
+                </label>
+                {statusFileUrl && (
+                  <a href={resolveMediaUrl(statusFileUrl) || "#"} target="_blank" rel="noreferrer" className="text-xs font-bold text-green-700 hover:underline">
+                    ✓ Đã đính kèm ↗
+                  </a>
+                )}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStatusModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-gray-400 text-xs font-bold text-gray-700"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={statusBusy || uploadingStatusFile}
+                  className="px-5 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold disabled:opacity-50"
+                >
+                  {statusBusy ? "Đang gửi..." : "Gửi BCH Đoàn duyệt"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
