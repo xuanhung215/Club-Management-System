@@ -24,6 +24,31 @@ export default function AdminMembersPage() {
 
   // Modal chuyển giao chức vụ Ban Chủ nhiệm CLB
   const [transferTarget, setTransferTarget] = useState<ClubMemberAdmin | null>(null);
+  // Modal xóa (kích) thành viên khỏi CLB
+  const [kickTarget, setKickTarget] = useState<ClubMemberAdmin | null>(null);
+  const [kickReason, setKickReason] = useState("");
+
+  const submitKick = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kickTarget) return;
+    setBusy(true);
+    setMsg("");
+    setErr("");
+    try {
+      const res = await api.delete<{ message: string }>(`/clubs/my/members/${kickTarget.ma_thanh_vien_clb}`, {
+        params: kickReason.trim() ? { ly_do: kickReason.trim() } : undefined,
+      });
+      setMsg(res.data.message);
+      setKickTarget(null);
+      setKickReason("");
+      load();
+    } catch (e: unknown) {
+      setErr(getErrorMessage(e, "Xóa thành viên khỏi CLB thất bại."));
+      setKickTarget(null);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submitTransfer = async () => {
     if (!transferTarget) return;
@@ -292,6 +317,19 @@ export default function AdminMembersPage() {
                               Chuyển giao BCN
                             </button>
                           )}
+                          {m.ma_sinh_vien !== user?.ma_sinh_vien && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => {
+                                setKickTarget(m);
+                                setKickReason("");
+                              }}
+                              className="border border-gray-300 text-gray-700 hover:border-ptit-red hover:text-ptit-red hover:bg-ptit-pink/30 text-xs font-bold px-3 py-1.5 rounded-lg transition"
+                            >
+                              Xóa khỏi CLB
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -484,6 +522,62 @@ export default function AdminMembersPage() {
                   className="px-6 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-sm font-bold disabled:opacity-60"
                 >
                   {busy ? "Đang xử lý..." : "Xác nhận"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal xác nhận xóa thành viên khỏi CLB */}
+      {kickTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          onClick={() => setKickTarget(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-ptit-red uppercase">Xóa thành viên khỏi CLB</h2>
+              <button
+                type="button"
+                onClick={() => setKickTarget(null)}
+                className="text-gray-500 hover:text-ptit-red font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="text-sm text-gray-700">
+              Bạn có chắc muốn xóa sinh viên <strong>{kickTarget.ho_ten}</strong> ({kickTarget.mssv}) khỏi{" "}
+              <strong>{data.ten_clb}</strong>? Thành viên sẽ nhận thông báo và bị thu hồi quyền BCN CLB (nếu có).
+            </p>
+            <form onSubmit={submitKick} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">Lý do (tùy chọn)</label>
+                <textarea
+                  rows={2}
+                  value={kickReason}
+                  onChange={(e) => setKickReason(e.target.value)}
+                  placeholder="Ví dụ: Không tham gia sinh hoạt định kỳ, vi phạm nội quy CLB..."
+                  className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setKickTarget(null)}
+                  className="px-4 py-2 rounded-full border border-gray-400 text-sm font-semibold text-gray-700"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="px-6 py-2 rounded-full bg-ptit-red hover:bg-ptit-redDark text-white text-sm font-bold disabled:opacity-60"
+                >
+                  {busy ? "Đang xóa..." : "Xác nhận xóa"}
                 </button>
               </div>
             </form>

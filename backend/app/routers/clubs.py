@@ -611,6 +611,77 @@ def update_my_club_member(
     }
 
 
+@router.delete("/my/members/{member_id}")
+def remove_my_club_member(
+    member_id: int,
+    ly_do: str | None = None,
+    user: TaiKhoan = Depends(require_roles("BCN_CLB")),
+    db: Session = Depends(get_db),
+):
+    clb = _get_bcn_club(db, user)
+    tv = (
+        db.query(ThanhVienCLB)
+        .filter(ThanhVienCLB.ma_thanh_vien_clb == member_id, ThanhVienCLB.ma_clb == clb.ma_clb)
+        .first()
+    )
+    if not tv:
+        raise HTTPException(status_code=404, detail="Không tìm thấy thành viên trong CLB")
+
+    sv = db.query(SinhVien).filter(SinhVien.ma_sinh_vien == tv.ma_sinh_vien).first()
+    if sv and sv.ma_tai_khoan == user.ma_tai_khoan:
+        raise HTTPException(
+            status_code=400,
+            detail="Bạn không thể tự xóa chính mình khỏi CLB. Hãy bàn giao chức vụ Chủ nhiệm trước.",
+        )
+
+    revoked_role = False
+    if sv and sv.ma_tai_khoan:
+        acc = db.query(TaiKhoan).filter(TaiKhoan.ma_tai_khoan == sv.ma_tai_khoan).first()
+        bcn_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "BCN_CLB").first()
+        sv_role = db.query(VaiTro).filter(VaiTro.ten_vai_tro == "SINH_VIEN").first()
+        if acc and bcn_role and sv_role and acc.ma_vai_tro == bcn_role.ma_vai_tro:
+            other_active = (
+                db.query(ThanhVienCLB)
+                .filter(
+                    ThanhVienCLB.ma_sinh_vien == tv.ma_sinh_vien,
+                    ThanhVienCLB.ma_thanh_vien_clb != tv.ma_thanh_vien_clb,
+                    ThanhVienCLB.trang_thai == "DANG_HOAT_DONG",
+                )
+                .first()
+            )
+            if not other_active:
+                acc.ma_vai_tro = sv_role.ma_vai_tro
+                revoked_role = True
+
+        reason_note = f" Lý do: {ly_do.strip()}." if ly_do and ly_do.strip() else ""
+        db.add(
+            ThongBao(
+                ma_tai_khoan=sv.ma_tai_khoan,
+                tieu_de=f"Thông báo rời {clb.ten}",
+                noi_dung=f"Ban Chủ nhiệm {clb.ten} đã xóa bạn khỏi danh sách thành viên CLB.{reason_note}",
+                loai="CLB",
+                duong_dan="/clubs",
+            )
+        )
+
+    sv_label = f"{sv.ho_ten} ({sv.mssv})" if sv else f"TV #{member_id}"
+    db.delete(tv)
+    db.add(
+        AuditLog(
+            ma_nguoi_thuc_hien=user.ma_tai_khoan,
+            hanh_dong="XOA_THANH_VIEN_CLB",
+            doi_tuong="thanh_vien_clb",
+            ma_doi_tuong=str(member_id),
+            chi_tiet=f"Xóa {sv_label} khỏi {clb.ten}" + (f" (Lý do: {ly_do.strip()})" if ly_do and ly_do.strip() else ""),
+        )
+    )
+    db.commit()
+    return {
+        "message": f"Đã xóa {sv_label} khỏi {clb.ten}." + (" (Đã thu hồi quyền BCN CLB)" if revoked_role else ""),
+        "revoked_role": revoked_role,
+    }
+
+
 @router.post("/my/transfer-leadership")
 def transfer_club_leadership(
     payload: TransferLeadershipRequest,

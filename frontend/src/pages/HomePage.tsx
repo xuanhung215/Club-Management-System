@@ -30,6 +30,7 @@ export default function HomePage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
+  const [lightbox, setLightbox] = useState<{ urls: string[]; index: number; title: string } | null>(null);
 
   useEffect(() => {
     api
@@ -37,6 +38,24 @@ export default function HomePage() {
       .then((r) => setPosts(r.data))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightbox(null);
+      else if (e.key === "ArrowLeft" && lightbox.urls.length > 1) {
+        setLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index - 1 + prev.urls.length) % prev.urls.length } : null
+        );
+      } else if (e.key === "ArrowRight" && lightbox.urls.length > 1) {
+        setLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null
+        );
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightbox]);
 
   return (
     <div className="space-y-6 pb-8">
@@ -122,33 +141,38 @@ export default function HomePage() {
                 </div>
 
                 {galleryUrls.length === 1 ? (
-                  <a href={galleryUrls[0]} target="_blank" rel="noreferrer" className="block w-full bg-white">
+                  <button
+                    type="button"
+                    onClick={() => setLightbox({ urls: galleryUrls, index: 0, title: p.tieu_de })}
+                    className="block w-full bg-neutral-100 cursor-zoom-in group overflow-hidden"
+                  >
                     <img
                       src={galleryUrls[0]}
                       alt={p.tieu_de}
-                      className="w-full max-h-[460px] object-cover block"
+                      className="w-full max-h-[520px] object-contain mx-auto block group-hover:scale-[1.01] transition-transform duration-200"
                     />
-                  </a>
+                  </button>
                 ) : galleryUrls.length > 1 ? (
                   <div
-                    className={`grid gap-1 bg-white p-1 ${
-                      galleryUrls.length === 2 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3"
+                    className={`grid gap-1.5 bg-white p-1.5 ${
+                      galleryUrls.length === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-2 sm:grid-cols-3"
                     }`}
                   >
                     {galleryUrls.map((src, idx) => (
-                      <a
+                      <button
                         key={`${src}-${idx}`}
-                        href={src}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="block overflow-hidden bg-gray-100"
+                        type="button"
+                        onClick={() => setLightbox({ urls: galleryUrls, index: idx, title: p.tieu_de })}
+                        className={`block w-full overflow-hidden bg-neutral-100 rounded-sm cursor-zoom-in group ${
+                          galleryUrls.length === 2 ? "aspect-[16/10]" : "aspect-[4/3]"
+                        }`}
                       >
                         <img
                           src={src}
                           alt={`${p.tieu_de} - Ảnh ${idx + 1}`}
-                          className="w-full h-56 sm:h-64 object-cover hover:opacity-95 transition"
+                          className="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-200"
                         />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 ) : null}
@@ -157,6 +181,77 @@ export default function HomePage() {
           })
         )}
       </section>
+
+      {/* Lightbox xem trước ảnh trực tiếp trên trang */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center p-4"
+          onClick={() => setLightbox(null)}
+        >
+          <div
+            className="w-full max-w-6xl flex items-center justify-between text-white mb-3 px-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-sm font-semibold truncate pr-4">
+              {lightbox.title}
+              {lightbox.urls.length > 1 && (
+                <span className="ml-2 text-xs text-white/70 font-normal">
+                  ({lightbox.index + 1} / {lightbox.urls.length})
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLightbox(null)}
+              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white text-lg font-bold flex items-center justify-center transition shrink-0"
+              aria-label="Đóng xem trước"
+            >
+              ✕
+            </button>
+          </div>
+
+          <div
+            className="relative flex items-center justify-center w-full max-w-6xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {lightbox.urls.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightbox((prev) =>
+                    prev ? { ...prev, index: (prev.index - 1 + prev.urls.length) % prev.urls.length } : null
+                  )
+                }
+                className="absolute left-2 sm:left-4 z-10 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white text-2xl flex items-center justify-center transition"
+                aria-label="Ảnh trước"
+              >
+                ‹
+              </button>
+            )}
+
+            <img
+              src={lightbox.urls[lightbox.index]}
+              alt={lightbox.title}
+              className="max-h-[82vh] max-w-full object-contain rounded-lg shadow-2xl select-none"
+            />
+
+            {lightbox.urls.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightbox((prev) =>
+                    prev ? { ...prev, index: (prev.index + 1) % prev.urls.length } : null
+                  )
+                }
+                className="absolute right-2 sm:right-4 z-10 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white text-2xl flex items-center justify-center transition"
+                aria-label="Ảnh tiếp theo"
+              >
+                ›
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
