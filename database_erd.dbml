@@ -1,0 +1,390 @@
+// ============================================================================
+// ERD DATABASE — CỔNG QUẢN LÝ CÂU LẠC BỘ & ĐIỂM RÈN LUYỆN (PTIT HCM)
+// Dùng trực tiếp trên: https://dbdiagram.io/d
+// ============================================================================
+// Mẹo sắp xếp cho đẹp trên dbdiagram.io:
+// 1. Dán toàn bộ nội dung file này vào https://dbdiagram.io/d
+// 2. Kéo 5 nhóm màu (TableGroup) thành 5 cụm riêng biệt:
+//    - Trên trái:  1. Tài khoản & Tổ chức (Đỏ)
+//    - Trên phải:  2. Câu lạc bộ & Thành viên (Xanh dương)
+//    - Giữa:       3. Sự kiện & Điểm danh QR (Xanh lá)
+//    - Dưới trái:  4. Điểm rèn luyện & Minh chứng (Vàng cam)
+//    - Dưới phải:  5. Quy trình duyệt & Hệ thống (Tím)
+// ============================================================================
+
+Project qlclb_ptit_hcm {
+  database_type: 'PostgreSQL'
+  Note: 'Hệ thống Quản lý Câu lạc bộ, Sự kiện, Điểm danh QR & Điểm rèn luyện PTIT Cơ sở tại TP.HCM'
+}
+
+// ----------------------------------------------------------------------------
+// NHÓM 1: TÀI KHOẢN & TỔ CHỨC
+// ----------------------------------------------------------------------------
+TableGroup "1. Tài khoản & Tổ chức" [color: #A61D21] {
+  vai_tro
+  tai_khoan
+  chi_doan
+  sinh_vien
+}
+
+Table vai_tro [headercolor: #A61D21] {
+  ma_vai_tro bigint [pk, increment]
+  ten_vai_tro varchar(50) [unique, not null, note: 'SINH_VIEN | BCN_CLB | BCH_LCD | ADMIN_DOAN']
+  mo_ta text
+}
+
+Table tai_khoan [headercolor: #A61D21] {
+  ma_tai_khoan bigint [pk, increment]
+  ten_dang_nhap varchar(50) [unique, not null]
+  email varchar(255)
+  mat_khau_bam text [not null]
+  ma_vai_tro bigint [not null, ref: > vai_tro.ma_vai_tro]
+  trang_thai varchar(20) [not null, default: 'HOAT_DONG', note: 'HOAT_DONG | KHOA']
+  thoi_diem_tao timestamp [not null]
+}
+
+Table chi_doan [headercolor: #A61D21] {
+  ma_chi_doan bigint [pk, increment]
+  ten varchar(100) [not null, note: 'Tên Liên Chi đoàn']
+  nam_hoc varchar(20) [not null]
+  logo_url varchar(500)
+  ma_bi_thu bigint [ref: > tai_khoan.ma_tai_khoan, note: 'Bí thư LCĐ phụ trách']
+  trang_thai varchar(20) [not null, default: 'HOAT_DONG']
+}
+
+Table sinh_vien [headercolor: #A61D21] {
+  ma_sinh_vien bigint [pk, increment]
+  ma_tai_khoan bigint [unique, ref: - tai_khoan.ma_tai_khoan]
+  mssv varchar(20) [unique, not null]
+  ho_ten varchar(100) [not null]
+  email varchar(150)
+  so_dien_thoai varchar(15)
+  dia_chi varchar(255)
+  ma_lop bigint
+  ma_chi_doan bigint [ref: > chi_doan.ma_chi_doan]
+  ngay_vao_doan date
+  trang_thai_doan varchar(30) [not null, default: 'DANG_SINH_HOAT']
+}
+
+// ----------------------------------------------------------------------------
+// NHÓM 2: CÂU LẠC BỘ & THÀNH VIÊN
+// ----------------------------------------------------------------------------
+TableGroup "2. Câu lạc bộ & Thành viên" [color: #1D4ED8] {
+  cau_lac_bo
+  ban_chuyen_mon
+  thanh_vien_clb
+  don_gia_nhap_clb
+  bai_dang_clb
+}
+
+Table cau_lac_bo [headercolor: #1D4ED8] {
+  ma_clb bigint [pk, increment]
+  ten varchar(150) [not null]
+  loai_hinh varchar(50)
+  slogan varchar(255)
+  mo_ta text
+  su_menh text
+  nhiem_vu text
+  logo_url varchar(500)
+  anh_bia_url varchar(500)
+  lien_he varchar(255)
+  dia_diem varchar(255)
+  ma_chu_nhiem bigint [ref: > tai_khoan.ma_tai_khoan, note: 'Chủ nhiệm CLB']
+  trang_thai varchar(20) [not null, default: 'HOAT_DONG']
+}
+
+Table ban_chuyen_mon [headercolor: #1D4ED8] {
+  ma_ban bigint [pk, increment]
+  ma_clb bigint [not null, ref: > cau_lac_bo.ma_clb]
+  ten_ban varchar(150) [not null]
+  mo_ta text
+}
+
+Table thanh_vien_clb [headercolor: #1D4ED8] {
+  ma_thanh_vien_clb bigint [pk, increment]
+  ma_sinh_vien bigint [not null, ref: > sinh_vien.ma_sinh_vien]
+  ma_clb bigint [not null, ref: > cau_lac_bo.ma_clb]
+  ma_ban bigint [ref: > ban_chuyen_mon.ma_ban]
+  chuc_vu varchar(50)
+  trang_thai varchar(20) [not null, default: 'DANG_HOAT_DONG']
+  ngay_tham_gia date
+
+  indexes {
+    (ma_sinh_vien, ma_clb) [unique]
+  }
+}
+
+Table don_gia_nhap_clb [headercolor: #1D4ED8] {
+  ma_don bigint [pk, increment]
+  ma_sinh_vien bigint [not null, ref: > sinh_vien.ma_sinh_vien]
+  ma_clb bigint [not null, ref: > cau_lac_bo.ma_clb]
+  ly_do text
+  trang_thai varchar(20) [not null, default: 'CHO_DUYET']
+  thoi_diem_gui timestamp [not null]
+  thoi_diem_xu_ly timestamp
+  ma_nguoi_xu_ly bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+  ly_do_tu_choi text
+}
+
+Table bai_dang_clb [headercolor: #1D4ED8] {
+  ma_bai_dang bigint [pk, increment]
+  ma_clb bigint [ref: > cau_lac_bo.ma_clb]
+  ma_chi_doan bigint [ref: > chi_doan.ma_chi_doan]
+  ma_nguoi_tao bigint [not null, note: 'FK -> tai_khoan.ma_tai_khoan']
+  tieu_de varchar(255) [not null]
+  noi_dung text
+  anh_bia_url varchar(500)
+  anh_dinh_kem text [note: 'JSON array tối đa 5 ảnh']
+  trang_thai varchar(20) [not null, default: 'DA_DANG']
+  thoi_diem_dang timestamp [not null]
+}
+
+// ----------------------------------------------------------------------------
+// NHÓM 3: SỰ KIỆN & ĐIỂM DANH QR
+// ----------------------------------------------------------------------------
+TableGroup "3. Sự kiện & Điểm danh QR" [color: #047857] {
+  hoat_dong
+  dang_ky
+  phien_qr
+  diem_danh
+}
+
+Table hoat_dong [headercolor: #047857] {
+  ma_hoat_dong bigint [pk, increment]
+  ma_clb bigint [ref: > cau_lac_bo.ma_clb]
+  ma_chi_doan bigint [ref: > chi_doan.ma_chi_doan]
+  ma_nguoi_tao bigint [not null, note: 'FK -> tai_khoan.ma_tai_khoan']
+  ten varchar(200) [not null]
+  mo_ta text
+  thoi_gian_bat_dau timestamp [not null]
+  thoi_gian_ket_thuc timestamp [not null]
+  dia_diem varchar(255)
+  mo_dang_ky boolean [not null, default: true]
+  han_dang_ky timestamp
+  so_luong_toi_da int
+  diem_ren_luyen_quy_doi numeric(5,2)
+  ma_ky_ren_luyen bigint [ref: > ky_ren_luyen.ma_ky_ren_luyen]
+  ma_tieu_chi bigint [ref: > tieu_chi_ren_luyen.ma_tieu_chi]
+  anh_bia_url varchar(500)
+  frame_minh_chung_url varchar(500)
+  tags varchar(255)
+  dien_gia varchar(255)
+  anh_dien_gia_url varchar(500)
+  kinh_phi_du_kien numeric(14,0)
+  teptin_ke_hoach_url varchar(500)
+  trang_thai varchar(30) [not null, default: 'CHO_DUYET']
+  ly_do_tu_choi text
+}
+
+Table dang_ky [headercolor: #047857] {
+  ma_dang_ky bigint [pk, increment]
+  ma_sinh_vien bigint [not null, ref: > sinh_vien.ma_sinh_vien]
+  ma_hoat_dong bigint [not null, ref: > hoat_dong.ma_hoat_dong]
+  thoi_diem_dang_ky timestamp [not null]
+  trang_thai varchar(30) [not null, default: 'DA_DANG_KY']
+  ma_qr varchar(120) [unique]
+  ghi_chu text
+
+  indexes {
+    (ma_sinh_vien, ma_hoat_dong) [unique]
+  }
+}
+
+Table phien_qr [headercolor: #047857] {
+  ma_phien_qr bigint [pk, increment]
+  ma_hoat_dong bigint [not null, ref: > hoat_dong.ma_hoat_dong]
+  ma_xac_thuc_qr text [unique, not null]
+  thoi_diem_tao timestamp [not null]
+  thoi_diem_het_han timestamp [not null]
+  trang_thai varchar(20) [not null, default: 'DANG_MO']
+}
+
+Table diem_danh [headercolor: #047857] {
+  ma_luot_diem_danh bigint [pk, increment]
+  ma_dang_ky bigint [unique, not null, ref: - dang_ky.ma_dang_ky]
+  ma_phien_qr bigint [not null, ref: > phien_qr.ma_phien_qr]
+  thoi_diem_diem_danh timestamp [not null]
+  phuong_thuc varchar(30) [not null, default: 'QR', note: 'QR | THU_CONG']
+  trang_thai varchar(20) [not null, default: 'HOP_LE']
+}
+
+// ----------------------------------------------------------------------------
+// NHÓM 4: ĐIỂM RÈN LUYỆN & MINH CHỨNG
+// ----------------------------------------------------------------------------
+TableGroup "4. Điểm rèn luyện & Minh chứng" [color: #B45309] {
+  ky_ren_luyen
+  tieu_chi_ren_luyen
+  diem_ren_luyen
+  chi_tiet_diem_ren_luyen
+  minh_chung
+}
+
+Table ky_ren_luyen [headercolor: #B45309] {
+  ma_ky_ren_luyen bigint [pk, increment]
+  ten varchar(100) [not null]
+  nam_hoc varchar(20) [not null]
+  hoc_ky varchar(20) [not null]
+  trang_thai varchar(20) [not null, default: 'MO', note: 'MO | DONG']
+}
+
+Table tieu_chi_ren_luyen [headercolor: #B45309] {
+  ma_tieu_chi bigint [pk, increment]
+  ma_ky_ren_luyen bigint [ref: > ky_ren_luyen.ma_ky_ren_luyen]
+  ten varchar(150) [not null]
+  diem_toi_da numeric(5,2) [not null]
+  mo_ta text
+  thu_tu int [not null, default: 1]
+}
+
+Table diem_ren_luyen [headercolor: #B45309] {
+  ma_bang_diem bigint [pk, increment]
+  ma_sinh_vien bigint [not null, ref: > sinh_vien.ma_sinh_vien]
+  ma_ky_ren_luyen bigint [not null, ref: > ky_ren_luyen.ma_ky_ren_luyen]
+  tong_diem numeric(5,2) [not null, default: 0]
+  xep_loai varchar(30)
+  trang_thai varchar(20) [not null, default: 'NHAP']
+  ly_do_phan_hoi text
+  ma_nguoi_xac_nhan bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+  thoi_diem_xac_nhan timestamp
+
+  indexes {
+    (ma_sinh_vien, ma_ky_ren_luyen) [unique]
+  }
+}
+
+Table chi_tiet_diem_ren_luyen [headercolor: #B45309] {
+  ma_chi_tiet bigint [pk, increment]
+  ma_bang_diem bigint [not null, ref: > diem_ren_luyen.ma_bang_diem]
+  ma_tieu_chi bigint [not null, ref: > tieu_chi_ren_luyen.ma_tieu_chi]
+  loai_nguon_diem varchar(30) [not null, default: 'TU_CHAM', note: 'TU_CHAM | SU_KIEN_QR']
+  ma_du_lieu_nguon bigint
+  diem_tu_danh_gia numeric(5,2)
+  diem_duoc_xac_nhan numeric(5,2)
+  ma_nguoi_xac_nhan bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+  ly_do_dieu_chinh text
+  chi_tiet_muc text [note: 'JSON điểm chi tiết Mẫu 01-PL2']
+}
+
+Table minh_chung [headercolor: #B45309] {
+  ma_minh_chung bigint [pk, increment]
+  ma_sinh_vien bigint [not null, ref: > sinh_vien.ma_sinh_vien]
+  ma_hoat_dong bigint [ref: > hoat_dong.ma_hoat_dong]
+  ma_ky_ren_luyen bigint [ref: > ky_ren_luyen.ma_ky_ren_luyen]
+  ma_tieu_chi bigint [ref: > tieu_chi_ren_luyen.ma_tieu_chi]
+  duong_dan_tap_tin text [not null]
+  ten_tap_tin varchar(255)
+  mo_ta text
+  ngay_cap date
+  don_vi_cap varchar(150)
+  trang_thai varchar(20) [not null, default: 'CHO_DUYET']
+  thoi_diem_nop timestamp [not null]
+  ma_nguoi_xac_nhan bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+  thoi_diem_xu_ly timestamp
+  ly_do_tu_choi text
+}
+
+// ----------------------------------------------------------------------------
+// NHÓM 5: QUY TRÌNH DUYỆT & HỆ THỐNG
+// ----------------------------------------------------------------------------
+TableGroup "5. Quy trình duyệt & Hệ thống" [color: #6D28D9] {
+  yeu_cau_ho_so
+  yeu_cau_chuc_vu
+  yeu_cau_don_vi
+  thong_bao
+  audit_logs
+  ma_otp
+}
+
+Table yeu_cau_ho_so [headercolor: #6D28D9] {
+  ma_yeu_cau bigint [pk, increment]
+  ma_sinh_vien bigint [not null, ref: > sinh_vien.ma_sinh_vien]
+  noi_dung text
+  duong_dan_minh_chung text
+  trang_thai varchar(20) [not null, default: 'CHO_DUYET']
+  thoi_diem_gui timestamp [not null]
+  thoi_diem_xu_ly timestamp
+  ma_nguoi_xu_ly bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+}
+
+Table yeu_cau_chuc_vu [headercolor: #6D28D9] {
+  ma_yeu_cau bigint [pk, increment]
+  loai_don_vi varchar(20) [not null, note: 'CLB | CHI_DOAN']
+  ma_clb bigint [ref: > cau_lac_bo.ma_clb]
+  ma_chi_doan bigint [ref: > chi_doan.ma_chi_doan]
+  ma_tai_khoan_gui bigint [not null, note: 'FK -> tai_khoan.ma_tai_khoan']
+  ma_tai_khoan_nhan bigint [not null, note: 'FK -> tai_khoan.ma_tai_khoan']
+  chuc_vu_de_nghi varchar(100) [not null]
+  ly_do text [not null]
+  duong_dan_minh_chung text
+  trang_thai varchar(20) [not null, default: 'CHO_DUYET']
+  ly_do_tu_choi text
+  ma_nguoi_duyet bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+  thoi_diem_gui timestamp [not null]
+  thoi_diem_xu_ly timestamp
+}
+
+Table yeu_cau_don_vi [headercolor: #6D28D9] {
+  ma_yeu_cau bigint [pk, increment]
+  loai_yeu_cau varchar(30) [not null, note: 'THANH_LAP_CLB | TAM_DUNG | MO_LAI | GIAI_THE']
+  loai_don_vi varchar(20) [not null, note: 'CLB | CHI_DOAN']
+  ma_clb bigint [ref: > cau_lac_bo.ma_clb]
+  ma_chi_doan bigint [ref: > chi_doan.ma_chi_doan]
+  ten_don_vi_de_xuat varchar(150)
+  loai_hinh varchar(50)
+  mo_ta text
+  ly_do text [not null]
+  duong_dan_ho_so varchar(500)
+  ma_nguoi_gui bigint [not null, note: 'FK -> tai_khoan.ma_tai_khoan']
+  trang_thai varchar(20) [not null, default: 'CHO_DUYET']
+  ly_do_tu_choi text
+  ma_nguoi_duyet bigint [note: 'FK -> tai_khoan.ma_tai_khoan']
+  thoi_diem_gui timestamp [not null]
+  thoi_diem_xu_ly timestamp
+}
+
+Table thong_bao [headercolor: #6D28D9] {
+  ma_thong_bao bigint [pk, increment]
+  ma_nguoi_nhan bigint [not null, ref: > tai_khoan.ma_tai_khoan]
+  tieu_de varchar(255) [not null]
+  noi_dung text
+  loai varchar(50) [not null, default: 'HE_THONG']
+  da_doc boolean [not null, default: false]
+  thoi_diem_tao timestamp [not null]
+}
+
+Table audit_logs [headercolor: #6D28D9] {
+  ma_log bigint [pk, increment]
+  ma_nguoi_thuc_hien bigint [ref: > tai_khoan.ma_tai_khoan]
+  hanh_dong varchar(100) [not null]
+  doi_tuong varchar(100) [not null]
+  ma_doi_tuong varchar(100)
+  chi_tiet text
+  thoi_diem timestamp [not null]
+}
+
+Table ma_otp [headercolor: #6D28D9] {
+  id bigint [pk, increment]
+  ma_tai_khoan bigint [not null, ref: > tai_khoan.ma_tai_khoan]
+  email varchar(255) [not null]
+  ma_otp varchar(10) [not null]
+  het_han timestamp [not null]
+  da_dung boolean [not null, default: false]
+  thoi_diem_tao timestamp [not null]
+}
+
+// ----------------------------------------------------------------------------
+// GHI CHÚ VỀ ĐƯỜNG NỐI PHỤ (ĐÃ ẨN ĐỂ SƠ ĐỒ KHÔNG BỊ RỐI DÂY)
+// Nếu cần hiện đủ toàn bộ đường nối người tạo/người duyệt -> tai_khoan, bỏ dấu // bên dưới:
+// ----------------------------------------------------------------------------
+// Ref: don_gia_nhap_clb.ma_nguoi_xu_ly > tai_khoan.ma_tai_khoan
+// Ref: bai_dang_clb.ma_nguoi_tao > tai_khoan.ma_tai_khoan
+// Ref: hoat_dong.ma_nguoi_tao > tai_khoan.ma_tai_khoan
+// Ref: minh_chung.ma_nguoi_xac_nhan > tai_khoan.ma_tai_khoan
+// Ref: diem_ren_luyen.ma_nguoi_xac_nhan > tai_khoan.ma_tai_khoan
+// Ref: chi_tiet_diem_ren_luyen.ma_nguoi_xac_nhan > tai_khoan.ma_tai_khoan
+// Ref: yeu_cau_ho_so.ma_nguoi_xu_ly > tai_khoan.ma_tai_khoan
+// Ref: yeu_cau_chuc_vu.ma_tai_khoan_gui > tai_khoan.ma_tai_khoan
+// Ref: yeu_cau_chuc_vu.ma_tai_khoan_nhan > tai_khoan.ma_tai_khoan
+// Ref: yeu_cau_chuc_vu.ma_nguoi_duyet > tai_khoan.ma_tai_khoan
+// Ref: yeu_cau_don_vi.ma_nguoi_gui > tai_khoan.ma_tai_khoan
+// Ref: yeu_cau_don_vi.ma_nguoi_duyet > tai_khoan.ma_tai_khoan

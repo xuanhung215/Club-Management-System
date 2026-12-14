@@ -656,11 +656,10 @@ def remove_my_club_member(
         reason_note = f" Lý do: {ly_do.strip()}." if ly_do and ly_do.strip() else ""
         db.add(
             ThongBao(
-                ma_tai_khoan=sv.ma_tai_khoan,
+                ma_nguoi_nhan=sv.ma_tai_khoan,
                 tieu_de=f"Thông báo rời {clb.ten}",
                 noi_dung=f"Ban Chủ nhiệm {clb.ten} đã xóa bạn khỏi danh sách thành viên CLB.{reason_note}",
                 loai="CLB",
-                duong_dan="/clubs",
             )
         )
 
