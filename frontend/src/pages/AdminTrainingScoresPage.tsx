@@ -492,7 +492,7 @@ export default function AdminTrainingScoresPage() {
                             disabled={isLocked}
                             min={0}
                             max={tc.diem_toi_da}
-                            step={0.5}
+                            step={1}
                             value={cur.score}
                             onChange={(e) =>
                               setReviewInputs((p) => ({

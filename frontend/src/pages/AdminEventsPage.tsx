@@ -655,7 +655,7 @@ export default function AdminEventsPage() {
                     type="number"
                     min={0}
                     max={100}
-                    step="0.5"
+                    step={1}
                     value={form.diem_ren_luyen_quy_doi}
                     onChange={(e) => setForm({ ...form, diem_ren_luyen_quy_doi: e.target.value })}
                     className="w-full border border-gray-400 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:border-ptit-red"
