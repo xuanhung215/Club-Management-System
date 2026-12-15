@@ -133,7 +133,10 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-ptit-surface flex flex-col">
       {/* Header đỏ PTIT toàn chiều ngang */}
       <header className="bg-ptit-red text-white h-[70px] px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 shadow-sm sticky top-0 z-30">
-        <div className="flex items-center gap-3 min-w-0">
+        <Link
+          to={role === "ADMIN_DOAN" || user?.ma_sinh_vien ? "/" : "/admin"}
+          className="flex items-center gap-3 min-w-0 hover:opacity-95 transition"
+        >
           <div className="bg-white rounded-lg p-1 shrink-0">
             <img src={ptitLogo} alt="Logo PTIT" className="h-9 w-auto object-contain" />
           </div>
@@ -145,15 +148,15 @@ export default function AdminLayout() {
               Cổng Quản Trị — {ROLE_LABELS[role] || role}
             </div>
           </div>
-        </div>
+        </Link>
 
-        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
-          {user?.ma_sinh_vien && (role === "BCN_CLB" || role === "BCH_LCD") && (
+        <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+          {(role === "ADMIN_DOAN" || Boolean(user?.ma_sinh_vien)) && (
             <Link
               to="/"
-              className="hidden sm:inline-block bg-white text-ptit-red hover:bg-ptit-pink text-xs font-extrabold px-3.5 py-1.5 rounded-full transition"
+              className="inline-flex items-center gap-1.5 bg-white text-ptit-red hover:bg-ptit-pink text-xs font-extrabold px-3.5 py-1.5 rounded-full transition shadow-xs"
             >
-              Cổng Sinh viên
+              {role === "ADMIN_DOAN" ? "Trang chủ" : "Cổng Sinh viên"}
             </Link>
           )}
           <NotificationBell tone="dark" />

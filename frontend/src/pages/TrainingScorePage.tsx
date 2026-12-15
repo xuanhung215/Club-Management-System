@@ -200,14 +200,14 @@ export default function TrainingScorePage() {
   const currentTotals = currentTc ? criterionTotals[currentTc.ma_tieu_chi] || { selfOnly: 0, withEvents: 0 } : { selfOnly: 0, withEvents: 0 };
 
   return (
-    <div className="pb-10">
+    <div className="pb-36 sm:pb-32">
       {/* Thanh tiêu đề nền trắng giống mẫu thiết kế trang 5–9 */}
       <div className="bg-white border-b border-gray-500 pb-3.5 pt-1 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[16px] sm:text-[18px] font-extrabold text-gray-900 uppercase tracking-tight">
             ĐÁNH GIÁ ĐIỂM RÈN LUYỆN {data.ky_hien_tai.ten}
           </h1>
-          <div className="text-sm font-bold text-gray-900 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="text-md font-bold text-gray-900 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>
               {data.trang_thai === "DA_CHOT" ? "Tổng điểm chính thức: " : "Tổng điểm dự kiến: "}
               <span className="text-[#22A046] font-extrabold">{liveTotal}/100 điểm</span>
@@ -225,7 +225,7 @@ export default function TrainingScorePage() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2">
-            <label className="text-xs font-bold text-gray-700 whitespace-nowrap">Chọn kỳ đánh giá:</label>
+            <label className="text-sm font-bold text-gray-700 whitespace-nowrap">Chọn kỳ đánh giá:</label>
             <select
               value={data.ky_hien_tai.ma_ky_ren_luyen}
               onChange={(e) => {
@@ -331,18 +331,31 @@ export default function TrainingScorePage() {
                 {/* Các tiểu mục chính thức từ Mẫu 01-PL2 */}
                 {(currentTpl?.items || []).map((item) => {
                   const val = currentSub[item.code] ?? 0;
+                  const cleanLabel = item.isDeduction
+                    ? item.label.replace(/^Trừ điểm:\s*/i, "")
+                    : item.label;
                   return (
-                    <tr key={item.code} className="border-b border-gray-300 last:border-b-0">
+                    <tr
+                      key={item.code}
+                      className={`border-b border-gray-300 last:border-b-0 ${item.isDeduction ? "bg-ptit-pink/15" : ""}`}
+                    >
                       <td className="py-4 px-5 border-r border-gray-400 align-top">
                         <div className="font-bold text-gray-900">
-                          {item.code} {item.label}
+                          {item.isDeduction ? (
+                            <span className="inline-block text-[11px] font-extrabold uppercase bg-ptit-pink text-ptit-red border border-ptit-salmon rounded px-1.5 py-0.5 mr-2 align-middle">
+                              Trừ điểm
+                            </span>
+                          ) : (
+                            <span className="mr-1.5">{item.code}</span>
+                          )}
+                          <span>{cleanLabel}</span>
                         </div>
                         {item.note && (
                           <div className="text-xs sm:text-sm text-gray-700 mt-1 leading-relaxed">{item.note}</div>
                         )}
                       </td>
                       <td className="py-4 px-4 text-center font-medium text-gray-900 border-r border-gray-400 align-middle whitespace-nowrap">
-                        {item.isDeduction ? `${item.min} điểm` : `${item.max} điểm`}
+                        {item.isDeduction ? `Trừ tối đa ${Math.abs(item.min)} điểm` : `${item.max} điểm`}
                       </td>
                       <td className="py-4 px-3 text-center bg-ptit-pink align-middle">
                         {item.options ? (

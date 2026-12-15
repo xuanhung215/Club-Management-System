@@ -47,14 +47,20 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/redirect" element={<RoleRedirect />} />
 
-        {/* Cổng Sinh viên (cho phép cả BCN CLB / BCH LCĐ kiêm nhiệm truy cập) */}
-        <Route element={<ProtectedRoute roles={["SINH_VIEN", "BCN_CLB", "BCH_LCD"]} />}>
+        {/* Cổng Trang chủ & Sinh viên (cho phép tất cả vai trò xem Trang chủ, Sự kiện, Thông tin) */}
+        <Route element={<ProtectedRoute roles={["SINH_VIEN", "BCN_CLB", "BCH_LCD", "ADMIN_DOAN"]} />}>
           <Route element={<Layout />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/clubs" element={<ClubsPage />} />
             <Route path="/clubs/:id" element={<ClubDetailPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/events/:id" element={<EventDetailPage />} />
+          </Route>
+        </Route>
+
+        {/* Các trang nghiệp vụ riêng của Sinh viên (và BCN CLB / BCH LCĐ kiêm nhiệm) */}
+        <Route element={<ProtectedRoute roles={["SINH_VIEN", "BCN_CLB", "BCH_LCD"]} />}>
+          <Route element={<Layout />}>
             <Route path="/score" element={<TrainingScorePage />} />
             <Route path="/evidence" element={<EvidencesPage />} />
           </Route>

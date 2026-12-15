@@ -44,6 +44,7 @@ export default function AdminTrainingScoresPage() {
   const [handoverTargetAcc, setHandoverTargetAcc] = useState("");
   const [handoverReason, setHandoverReason] = useState("");
 
+  const [expandedCriteria, setExpandedCriteria] = useState<Record<number, boolean>>({});
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -518,22 +519,83 @@ export default function AdminTrainingScoresPage() {
                         </div>
                       )}
 
-                      {Object.keys(tc.chi_tiet_muc || {}).length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 text-[11px]">
-                          {(tpl?.items || []).map((item) => {
-                            const v = tc.chi_tiet_muc[item.code];
-                            if (!v) return null;
-                            return (
-                              <span
-                                key={item.code}
-                                className="bg-white border border-gray-300 rounded-md px-2 py-0.5 text-gray-700"
-                              >
-                                Mục {item.code}: <strong>{v}đ</strong>
-                              </span>
-                            );
-                          })}
+                      {tpl && tpl.items.length > 0 && (() => {
+                        const mainCount = tpl.items.filter((i) => !i.isDeduction).length;
+                        const deductCount = tpl.items.length - mainCount;
+                        return (
+                        <div className="border border-gray-200 rounded-lg bg-white overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCriteria((prev) => ({
+                                ...prev,
+                                [tc.ma_tieu_chi]: !prev[tc.ma_tieu_chi],
+                              }))
+                            }
+                            className="w-full px-3 py-2 flex items-center justify-between text-xs font-bold text-gray-800 hover:bg-ptit-pink/25 transition"
+                          >
+                            <span>
+                              Chi tiết các mục con theo Mẫu 01-PL2 ({mainCount} mục{deductCount > 0 ? ` + ${deductCount} mục trừ điểm` : ""})
+                            </span>
+                            <span className="text-ptit-red text-[11px] font-extrabold">
+                              {expandedCriteria[tc.ma_tieu_chi] ? "Thu gọn ▲" : "Xem chi tiết ▼"}
+                            </span>
+                          </button>
+
+                          {expandedCriteria[tc.ma_tieu_chi] && (
+                            <div className="border-t border-gray-200 divide-y divide-gray-100 text-xs">
+                              {tpl.items.map((item) => {
+                                const rawVal = tc.chi_tiet_muc?.[item.code];
+                                const val = typeof rawVal === "number" ? rawVal : Number(rawVal ?? 0);
+                                const cleanLabel = item.isDeduction
+                                  ? item.label.replace(/^Trừ điểm:\s*/i, "")
+                                  : item.label;
+                                return (
+                                  <div
+                                    key={item.code}
+                                    className={`px-3 py-2 flex items-start justify-between gap-3 hover:bg-gray-50 ${
+                                      item.isDeduction ? "bg-ptit-pink/15" : ""
+                                    }`}
+                                  >
+                                    <div className="flex-1 min-w-0">
+                                      <div className="text-gray-900">
+                                        {item.isDeduction ? (
+                                          <span className="inline-block text-[10px] font-extrabold uppercase bg-ptit-pink text-ptit-red border border-ptit-salmon rounded px-1.5 py-0.5 mr-1.5">
+                                            Trừ điểm
+                                          </span>
+                                        ) : (
+                                          <span className="font-bold text-ptit-red mr-1.5">{item.code}</span>
+                                        )}
+                                        <span>{cleanLabel}</span>
+                                      </div>
+                                      {item.note && (
+                                        <div className="text-[11px] text-gray-500 mt-0.5">{item.note}</div>
+                                      )}
+                                    </div>
+                                    <div className="text-right shrink-0 whitespace-nowrap">
+                                      <span
+                                        className={`inline-block font-extrabold px-2 py-0.5 rounded-md border ${
+                                          val > 0
+                                            ? "bg-green-50 border-green-300 text-green-800"
+                                            : val < 0
+                                              ? "bg-ptit-pink/60 border-ptit-salmon text-ptit-red"
+                                              : "bg-gray-100 border-gray-300 text-gray-600"
+                                        }`}
+                                      >
+                                        {val}đ
+                                      </span>
+                                      <div className="text-[10px] text-gray-500 mt-0.5">
+                                        {item.isDeduction ? `Trừ tối đa ${Math.abs(item.min)}đ` : `Tối đa ${item.max}đ`}
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      )}
+                        );
+                      })()}
 
                       <div>
                         <input

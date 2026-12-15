@@ -247,10 +247,22 @@ export default function LoginPage() {
             </div>
 
             <div className="text-center text-[13px] sm:text-[14px] text-gray-700 pt-1 leading-relaxed">
-              <div>Bạn chưa có tài khoản? Liên hệ...</div>
-              <div className="flex items-center justify-center gap-8 mt-0.5">
-                <span>Hotline:....</span>
-                <span>Email:</span>
+              <div>
+                Bạn chưa có tài khoản? Vui lòng liên hệ <strong>Ban Chấp hành Đoàn Học viện</strong> để được cấp tài khoản.
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 mt-1 text-gray-700">
+                <span>
+                  Hotline phòng Công tác Sinh viên:{" "}
+                  <a href="tel:02838966675" className="font-semibold text-ptit-red hover:underline">
+                    (028) 38.966.675
+                  </a>
+                </span>
+                <span>
+                  Email:{" "}
+                  <a href="mailto:doanthanhnien@ptithcm.edu.vn" className="font-semibold text-ptit-red hover:underline">
+                    doanthanhnien@ptithcm.edu.vn
+                  </a>
+                </span>
               </div>
             </div>
           </form>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, resolveMediaUrl } from "../api";
+import { useAuth } from "../auth";
 import type { EventItem, RegistrationResult, StudentMe } from "../types";
 import { getErrorMessage } from "../utils/labels";
 
@@ -33,6 +34,7 @@ function formatDeadline(iso?: string | null): string {
 
 export default function EventDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [ev, setEv] = useState<EventItem | null>(null);
   const [me, setMe] = useState<StudentMe | null>(null);
   const [phone, setPhone] = useState("");
@@ -47,16 +49,19 @@ export default function EventDetailPage() {
   const load = useCallback(() => {
     setLoading(true);
     setErr("");
-    Promise.all([api.get<EventItem>(`/events/${id}`), api.get<StudentMe>("/students/me")])
+    const mePromise = user?.ma_sinh_vien
+      ? api.get<StudentMe>("/students/me").catch(() => null)
+      : Promise.resolve(null);
+    Promise.all([api.get<EventItem>(`/events/${id}`), mePromise])
       .then(([evRes, meRes]) => {
         setEv(evRes.data);
-        setMe(meRes.data);
-        setPhone(meRes.data.so_dien_thoai || "");
+        setMe(meRes ? meRes.data : null);
+        setPhone(meRes?.data.so_dien_thoai || "");
         setNote(evRes.data.ghi_chu_dang_ky || "");
       })
       .catch((e) => setErr(getErrorMessage(e, "Không tải được thông tin sự kiện.")))
       .finally(() => setLoading(false));
-  }, [id]);
+  }, [id, user?.ma_sinh_vien]);
 
   useEffect(() => {
     load();
@@ -240,10 +245,41 @@ export default function EventDetailPage() {
         {/* Cột phải: Form ĐĂNG KÝ THAM GIA SỰ KIỆN giống mẫu thiết kế */}
         <aside className="lg:col-span-4 bg-white border border-gray-500 rounded-xl p-5 sm:p-6 space-y-4">
           <h2 className="text-base sm:text-lg font-extrabold text-gray-900 uppercase">
-            ĐĂNG KÝ THAM GIA SỰ KIỆN
+            {me ? "ĐĂNG KÝ THAM GIA SỰ KIỆN" : "THÔNG TIN ĐĂNG KÝ SỰ KIỆN"}
           </h2>
 
-          <form onSubmit={handleRegister} className="space-y-3.5">
+          {!me ? (
+            <div className="space-y-3 text-sm text-gray-700">
+              <div className="bg-ptit-surface border border-gray-200 rounded-xl p-4 space-y-2">
+                <div>
+                  <strong>Đơn vị tổ chức:</strong> {ev.ten_don_vi || "PTIT HCM"}
+                </div>
+                <div>
+                  <strong>Hạn đăng ký:</strong> {formatDeadline(ev.han_dang_ky)}
+                </div>
+                <div>
+                  <strong>Số lượng đã đăng ký:</strong> {ev.so_luong_da_dang_ky}
+                  {ev.so_luong_toi_da ? ` / ${ev.so_luong_toi_da}` : ""} sinh viên
+                </div>
+                {ev.diem_ren_luyen_quy_doi != null && (
+                  <div>
+                    <strong>Điểm rèn luyện quy đổi:</strong>{" "}
+                    <span className="text-ptit-red font-bold">+{ev.diem_ren_luyen_quy_doi} điểm</span>
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Bạn đang xem chi tiết sự kiện bằng tài khoản quản trị. Chức năng đăng ký tham gia và nhận vé QR chỉ áp dụng cho tài khoản có hồ sơ Sinh viên.
+              </p>
+              <Link
+                to="/admin"
+                className="inline-block w-full text-center bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold py-2.5 px-4 rounded-full transition"
+              >
+                Quay lại Cổng Quản trị
+              </Link>
+            </div>
+          ) : (
+            <form onSubmit={handleRegister} className="space-y-3.5">
             <div>
               <label className="block text-sm font-bold text-gray-900 mb-1">* Họ và tên</label>
               <div className="bg-ptit-gray rounded-lg px-3.5 py-2.5 text-sm text-gray-900">
@@ -343,6 +379,7 @@ export default function EventDetailPage() {
               </button>
             )}
           </form>
+          )}
 
           <div className="border-t border-gray-300 pt-3 text-center text-xs text-gray-600 space-y-1">
             <div>Hạn đăng ký: {formatDeadline(ev.han_dang_ky)}</div>

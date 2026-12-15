@@ -75,15 +75,15 @@ export default function Layout() {
               <div className="md:hidden">
                 <NotificationBell tone="light" />
               </div>
-              {(user?.vai_tro === "BCN_CLB" || user?.vai_tro === "BCH_LCD") && (
+              {(user?.vai_tro === "BCN_CLB" || user?.vai_tro === "BCH_LCD" || user?.vai_tro === "ADMIN_DOAN") && (
                 <Link
                   to="/admin"
-                  className="hidden sm:inline-block bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-3.5 py-1.5 rounded-full transition"
+                  className="inline-block bg-ptit-red hover:bg-ptit-redDark text-white text-xs font-bold px-3.5 py-1.5 rounded-full transition whitespace-nowrap"
                 >
                   Cổng Quản trị
                 </Link>
               )}
-              <Link to="/profile" className="flex items-center gap-3 group">
+              <Link to={user?.ma_sinh_vien ? "/profile" : "/admin"} className="flex items-center gap-3 group">
                 <div className="w-11 h-11 rounded-full bg-[#DCEEFF] text-[#9BC5EB] flex items-center justify-center overflow-hidden shrink-0">
                   <svg className="w-8 h-8 translate-y-1" fill="currentColor" viewBox="0 0 24 24">
                     <circle cx="12" cy="8" r="4" />
@@ -106,7 +106,9 @@ export default function Layout() {
         {/* Hàng 2: Thanh điều hướng nền trắng + gạch chân đỏ dưới mục đang chọn */}
         <nav className="bg-white border-b border-gray-100">
           <div className="w-full px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto">
-            {nav.map((n) => (
+            {nav
+              .filter((n) => user?.ma_sinh_vien || (n.to !== "/score" && n.to !== "/evidence"))
+              .map((n) => (
               <NavLink
                 key={n.to}
                 to={n.to}
